@@ -1,0 +1,902 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        --bg-primary: #f5fbff;
+        --bg-secondary: #FFFFFF;
+        --bg-elevated: #eef7fd;
+        --text-primary: #0f2040;
+        --text-secondary: #5a7ea0;
+        --text-muted: #7a9ab8;
+        --border-subtle: rgba(104, 176, 234, 0.2);
+        --border-active: #4a93db;
+        --accent-primary: #4a93db;
+        --accent-deep: #2563b8;
+        --color-success: #1a9e60;
+        --color-error: #e84040;
+        --color-warning: #d4900a;
+        --shadow-card: none;
+        --shadow-elevated: none;
+        --shadow-glow: none;
+        --shadow-soft: none;
+        --nav-bg: rgba(255, 255, 255, 0.65);
+        --btn-disabled-bg: #e2e8f0;
+        --btn-disabled-text: #94a3b8;
+        --accent-purple: #7c3aed;
+        --accent-green: #059669;
+        --accent-amber: #d97706;
+        --accent-pink: #ec4899;
+    }
+
+    html {
+        transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    body {
+        margin: 0;
+        font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        background-color: var(--bg-primary);
+        color: var(--text-primary);
+    }
+
+    * {
+        box-sizing: border-box;
+    }
+
+    *:focus {
+        outline: none;
+    }
+
+    *:focus-visible {
+        outline: 2px solid var(--accent-primary);
+        outline-offset: 2px;
+    }
+
+    ::selection {
+        background: rgba(74, 147, 219, 0.2);
+    }
+
+    /* Global button baseline — ensures all buttons have smooth interaction */
+    button {
+        transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease, background-color 0.2s ease;
+    }
+    button:active:not(:disabled) {
+        transform: scale(0.97);
+    }
+}
+
+@layer components {
+
+    /* Card hover lift effect */
+    .card-hover {
+        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card-hover:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(74, 147, 219, 0.08);
+    }
+
+    /* CTA glow pulse */
+    @keyframes cta-glow {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(74, 147, 219, 0); }
+        50% { box-shadow: 0 0 20px 4px rgba(74, 147, 219, 0.15); }
+    }
+    .cta-glow {
+        animation: cta-glow 3s ease-in-out infinite;
+    }
+
+    /* Pricing card staggered reveal */
+    @keyframes card-reveal {
+        from { opacity: 0; transform: translateY(14px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+    .cards-visible .plan-card {
+        animation: card-reveal 0.45s ease-out both;
+    }
+    .cards-visible .plan-card:nth-child(1) { animation-delay: 0s; }
+    .cards-visible .plan-card:nth-child(2) { animation-delay: 0.08s; }
+    .cards-visible .plan-card:nth-child(3) { animation-delay: 0.16s; }
+    .cards-visible .plan-card:nth-child(4) { animation-delay: 0.24s; }
+
+    /* Popular badge soft pulse */
+    @keyframes badge-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(74, 147, 219, 0.4); }
+        50%       { box-shadow: 0 0 0 5px rgba(74, 147, 219, 0); }
+    }
+    .badge-pulse {
+        animation: badge-pulse 3s ease-in-out infinite;
+    }
+
+    /* Loading tips pulse */
+    @keyframes loading-pulse {
+        0%, 100% { transform: scale(1); opacity: 0.7; }
+        50% { transform: scale(1.6); opacity: 1; }
+    }
+    .loading-pulse {
+        animation: loading-pulse 1.5s ease-in-out infinite;
+    }
+
+    /* Gradient mesh background for hero */
+    @keyframes gradient-mesh {
+        0%, 100% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+    }
+
+    /* Cloud Nine text gradient — blue */
+    .text-gradient {
+        background: linear-gradient(to right, #4a93db, #2563b8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        font-weight: 700;
+    }
+
+    /* Emphasis word — solid blue with soft glow underneath */
+    .cooked-text {
+        font-weight: 600;
+        position: relative;
+        display: inline-block;
+        color: #2563b8;
+        -webkit-text-fill-color: #2563b8;
+    }
+
+    .cooked-text::after {
+        content: '';
+        position: absolute;
+        bottom: 0px;
+        left: 10%;
+        right: 10%;
+        height: 8px;
+        background: radial-gradient(ellipse at center, rgba(37, 99, 184, 0.4), rgba(74, 147, 219, 0.2), transparent);
+        border-radius: 50%;
+        filter: blur(5px);
+        opacity: 0.5;
+        animation: ember-glow 3s ease-in-out infinite;
+    }
+
+    @keyframes ember-glow {
+        0%, 100% { opacity: 0.3; transform: scaleX(0.9); }
+        50% { opacity: 0.55; transform: scaleX(1.05); }
+    }
+
+    /* Button styles — Cloud Nine gradient with circular glow */
+    .btn-primary {
+        @apply px-6 py-3 font-semibold text-white relative overflow-hidden;
+        background: linear-gradient(to top, #78bcf2, #4a93db);
+        border: none;
+        border-radius: 14px;
+        box-shadow: none;
+        transition: background 0.3s ease, transform 0.15s ease, box-shadow 0.3s ease;
+    }
+
+    .btn-primary::after {
+        content: '';
+        position: absolute;
+        bottom: -8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 65%;
+        height: 28px;
+        background: radial-gradient(ellipse at center, rgba(136,196,240,0.7), transparent 70%);
+        filter: blur(9px);
+        border-radius: 50%;
+        pointer-events: none;
+    }
+
+    .btn-primary:hover {
+        background: linear-gradient(to top, #68b0ea, #3d86ce);
+        transform: scale(1.02);
+    }
+
+    .btn-primary:active {
+        transform: scale(0.97);
+    }
+
+    /* Secondary button — ghost style */
+    .btn-secondary {
+        @apply px-6 py-3 font-medium transition-all duration-300 relative;
+        background: transparent;
+        color: #4a93db;
+        border: 1.5px solid rgba(74, 147, 219, 0.4);
+        border-radius: 12px;
+    }
+
+    .btn-secondary span {
+        position: relative;
+        z-index: 2;
+    }
+
+    .btn-secondary:hover {
+        background: rgba(74, 147, 219, 0.06);
+    }
+
+    .btn-secondary:active {
+        transform: scale(0.97);
+        background: rgba(74, 147, 219, 0.12);
+    }
+
+    /* Card styles — Cloud Nine */
+    .card {
+        @apply p-6 transition-all duration-500 relative overflow-hidden;
+        background-color: #ffffff;
+        border: 0.5px solid rgba(104, 176, 234, 0.25);
+        border-radius: 16px;
+        box-shadow: none;
+    }
+
+    .card>* {
+        position: relative;
+        z-index: 1;
+    }
+
+    .card:hover {
+        border-color: rgba(74, 147, 219, 0.35);
+        transform: translateY(-2px);
+    }
+
+    /* Glass effect */
+    .glass {
+        background: var(--nav-bg);
+        @apply backdrop-blur-xl;
+        border: 1px solid var(--border-subtle);
+    }
+
+    /* Hero background — transparent to blend with page flow, keeps clouds container */
+    .bg-hero {
+        background: transparent;
+        position: relative;
+        overflow: hidden;
+    }
+
+    /* Cloud animations for Hero SVG clouds */
+    @keyframes cloud-drift {
+        0%, 100% { transform: translateX(0px); }
+        50% { transform: translateX(40px); }
+    }
+
+    @keyframes cloud-drift-reverse {
+        0%, 100% { transform: translateX(0px); }
+        50% { transform: translateX(-30px); }
+    }
+
+    /* Landing page seamless section flow */
+    .section-flow {
+        position: relative;
+    }
+    .section-flow::before {
+        content: '';
+        position: absolute;
+        top: -60px;
+        left: 0;
+        right: 0;
+        height: 120px;
+        background: linear-gradient(180deg, transparent, currentColor);
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    /* Floating orbs — Cloud Nine */
+    .orb-warm {
+        position: absolute;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, rgba(74, 147, 219, 0.12), rgba(74, 147, 219, 0.06) 50%, transparent 70%);
+        filter: blur(80px);
+        animation: float 8s ease-in-out infinite;
+    }
+
+    .orb-blue {
+        position: absolute;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, rgba(37, 99, 184, 0.10), rgba(37, 99, 184, 0.05) 50%, transparent 70%);
+        filter: blur(80px);
+        animation: float 10s ease-in-out infinite reverse;
+    }
+
+    @keyframes float {
+
+        0%,
+        100% {
+            transform: translateY(0px) translateX(0px);
+        }
+
+        25% {
+            transform: translateY(-20px) translateX(10px);
+        }
+
+        50% {
+            transform: translateY(-10px) translateX(-10px);
+        }
+
+        75% {
+            transform: translateY(-25px) translateX(5px);
+        }
+    }
+
+    /* Parsing section font */
+    .font-parsing {
+        font-family: 'DM Sans', system-ui, sans-serif;
+    }
+
+    /* Animated gradient border for Pro plan */
+    .gradient-border-animated {
+        position: relative;
+        background: var(--bg-secondary);
+        border-radius: 16px;
+    }
+
+    .gradient-border-animated::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        padding: 2px;
+        border-radius: 16px;
+        background: linear-gradient(var(--border-angle, 0deg),
+                rgba(74,147,219,0.3) 0%,
+                #4a93db 33%,
+                #2563b8 66%,
+                rgba(37,99,184,0.3) 100%);
+        -webkit-mask:
+            linear-gradient(#fff 0 0) content-box,
+            linear-gradient(#fff 0 0);
+        mask:
+            linear-gradient(#fff 0 0) content-box,
+            linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        transition: --border-angle 0.5s ease;
+    }
+
+    .gradient-border-animated:hover::before {
+        animation: borderRotate 6s linear infinite;
+    }
+
+    @keyframes borderRotate {
+        0% {
+            --border-angle: 0deg;
+        }
+
+        100% {
+            --border-angle: 360deg;
+        }
+    }
+
+    @property --border-angle {
+        syntax: '<angle>';
+        initial-value: 0deg;
+        inherits: false;
+    }
+
+    /* ─── Gradient Blob Background ─── */
+
+    @keyframes blob {
+        0% {
+            transform: translate(0, 0) scale(1) rotate(0deg);
+        }
+
+        33% {
+            transform: translate(30px, -50px) scale(1.1) rotate(45deg);
+        }
+
+        66% {
+            transform: translate(-30px, 30px) scale(0.9) rotate(-30deg);
+        }
+
+        100% {
+            transform: translate(0, 0) scale(1) rotate(0deg);
+        }
+    }
+
+    .blob {
+        position: absolute;
+        border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%;
+        filter: blur(80px);
+        opacity: 0.08;
+        animation: blob 20s infinite ease-in-out alternate;
+        pointer-events: none;
+        will-change: transform;
+    }
+
+    .blob-1 {
+        width: 50vw;
+        height: 50vw;
+        max-width: 600px;
+        max-height: 600px;
+        background: linear-gradient(135deg, #4a93db, #2563b8);
+        top: -10%;
+        left: -10%;
+        animation-delay: 0s;
+    }
+
+    .blob-2 {
+        width: 45vw;
+        height: 45vw;
+        max-width: 500px;
+        max-height: 500px;
+        background: linear-gradient(135deg, #68b0ea, #eef7fd);
+        top: 20%;
+        right: -10%;
+        animation-delay: -5s;
+    }
+
+    .blob-3 {
+        width: 40vw;
+        height: 40vw;
+        max-width: 450px;
+        max-height: 450px;
+        background: linear-gradient(135deg, #4a93db, #0f2040);
+        bottom: -10%;
+        left: 20%;
+        animation-delay: -10s;
+    }
+
+    /* ─── Floating Animations ─── */
+
+    @keyframes float-slow {
+
+        0%,
+        100% {
+            transform: translateY(0px) rotate(0deg);
+        }
+
+        50% {
+            transform: translateY(-30px) rotate(5deg);
+        }
+    }
+
+    @keyframes float-medium {
+
+        0%,
+        100% {
+            transform: translate(0px, 0px) rotate(0deg);
+        }
+
+        50% {
+            transform: translate(20px, -25px) rotate(15deg);
+        }
+    }
+
+    @keyframes float-fast {
+
+        0%,
+        100% {
+            transform: translateY(0px) rotate(0deg);
+        }
+
+        50% {
+            transform: translateY(-15px) rotate(-10deg);
+        }
+    }
+
+    .animate-float-slow {
+        animation: float-slow 8s ease-in-out infinite;
+    }
+
+    .animate-float-medium {
+        animation: float-medium 6s ease-in-out infinite;
+    }
+
+    .animate-float-fast {
+        animation: float-fast 4s ease-in-out infinite;
+    }
+
+    /* ─── Scroll Reveal ─── */
+
+    .reveal-fade {
+        opacity: 0;
+        transform: translateY(12px);
+        transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+    }
+
+    .reveal-fade.visible {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    /* ─── ATS Animation Keyframes ─── */
+
+    @keyframes fadeSlideIn {
+        from {
+            opacity: 0;
+            transform: translateY(4px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes scan {
+        0% {
+            transform: translateX(-100%);
+        }
+
+        100% {
+            transform: translateX(200%);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .reveal-fade {
+            opacity: 1;
+            transform: none;
+            transition: none;
+        }
+
+        .blob {
+            animation: none;
+        }
+    }
+
+}
+
+@layer utilities {
+    .page-transition {
+        animation: fadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .nav-link-active::after {
+        content: '';
+        position: absolute;
+        bottom: 0px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 10px;
+        height: 3px;
+        background: linear-gradient(to right, #4a93db, #2563b8);
+        border-radius: 3px 3px 0 0;
+        box-shadow: none;
+        animation: linkExpand 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes linkExpand {
+        from {
+            width: 0;
+            opacity: 0;
+        }
+
+        to {
+            width: 60%;
+            opacity: 1;
+        }
+    }
+
+    .animate-fade-up {
+        animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fadeUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-scale-in {
+        animation: scaleIn 0.4s ease-out forwards;
+    }
+
+    @keyframes scaleIn {
+        from {
+            opacity: 0;
+            transform: scale(0.9);
+        }
+
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    /* Modal backdrop fade */
+    .animate-backdrop-in {
+        animation: backdropIn 0.3s ease-out forwards;
+    }
+
+    @keyframes backdropIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    /* Step content slide-up */
+    .animate-step-in {
+        animation: stepSlideIn 0.3s ease-out forwards;
+    }
+
+    @keyframes stepSlideIn {
+        from {
+            opacity: 0;
+            transform: translateX(12px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+
+    /* Staggered card entrance */
+    .animate-card-stagger {
+        opacity: 0;
+        animation: cardFadeIn 0.25s ease-out forwards;
+    }
+
+    @keyframes cardFadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Option selection pulse */
+    .animate-select-pulse {
+        animation: selectPulse 0.3s ease-out;
+    }
+
+    @keyframes selectPulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(0.97); }
+        100% { transform: scale(1); }
+    }
+
+    /* Floating Logo Boxes for Tech Companies Section */
+    .floating-logo-box {
+        animation: floatLogoBox ease-in-out infinite;
+        z-index: 1;
+    }
+
+    .logo-box {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 80px;
+        height: 80px;
+        background: var(--bg-secondary);
+        border-radius: 18px;
+        box-shadow: none;
+        border: 1px solid var(--border-subtle);
+        transition: all 0.3s ease;
+        overflow: hidden;
+        aspect-ratio: 1 / 1;
+    }
+
+    .logo-box svg {
+        max-width: 55%;
+        max-height: 55%;
+        width: auto;
+        height: auto;
+    }
+
+    @media (min-width: 768px) {
+        .logo-box {
+            width: 100px;
+            height: 100px;
+        }
+    }
+
+    .floating-logo-box:hover .logo-box {
+        transform: translateY(-6px) scale(1.08);
+        box-shadow: none;
+        border-color: rgba(74, 147, 219, 0.3);
+    }
+
+    /* Center Text Box */
+    .center-text-box {
+        background: var(--bg-elevated);
+        border-radius: 20px;
+        padding: 24px 40px;
+        box-shadow: none;
+        border: 1px solid var(--border-subtle);
+    }
+
+    @keyframes floatLogoBox {
+
+        0%,
+        100% {
+            transform: translateY(0px) translateX(0px);
+        }
+
+        25% {
+            transform: translateY(-10px) translateX(5px);
+        }
+
+        50% {
+            transform: translateY(-5px) translateX(-5px);
+        }
+
+        75% {
+            transform: translateY(-12px) translateX(3px);
+        }
+    }
+
+    /* ─── Particle Animations ─── */
+    @keyframes particle-float-1 {
+        0%, 100% { transform: translateY(0px) translateX(0px) scale(1); opacity: 0.6; }
+        25% { transform: translateY(-80px) translateX(40px) scale(0.8); opacity: 0.8; }
+        50% { transform: translateY(-140px) translateX(-30px) scale(1.1); opacity: 0.5; }
+        75% { transform: translateY(-100px) translateX(20px) scale(0.9); opacity: 0.7; }
+    }
+
+    @keyframes particle-float-2 {
+        0%, 100% { transform: translateY(0px) translateX(0px) scale(1); opacity: 0.5; }
+        25% { transform: translateY(-100px) translateX(-50px) scale(1.1); opacity: 0.6; }
+        50% { transform: translateY(-160px) translateX(40px) scale(0.85); opacity: 0.4; }
+        75% { transform: translateY(-120px) translateX(-20px) scale(1); opacity: 0.7; }
+    }
+
+    @keyframes particle-float-3 {
+        0%, 100% { transform: translateY(0px) translateX(0px) scale(1); opacity: 0.7; }
+        25% { transform: translateY(-70px) translateX(-30px) scale(0.9); opacity: 0.5; }
+        50% { transform: translateY(-130px) translateX(50px) scale(1.1); opacity: 0.6; }
+        75% { transform: translateY(-90px) translateX(-40px) scale(0.8); opacity: 0.8; }
+    }
+
+    @keyframes particle-float-4 {
+        0%, 100% { transform: translateY(0px) translateX(0px) scale(1); opacity: 0.6; }
+        25% { transform: translateY(-110px) translateX(60px) scale(1.05); opacity: 0.4; }
+        50% { transform: translateY(-150px) translateX(-50px) scale(0.9); opacity: 0.7; }
+        75% { transform: translateY(-100px) translateX(30px) scale(1); opacity: 0.5; }
+    }
+
+    @keyframes particle-float-5 {
+        0%, 100% { transform: translateY(0px) translateX(0px) scale(1); opacity: 0.5; }
+        25% { transform: translateY(-80px) translateX(-60px) scale(0.95); opacity: 0.6; }
+        50% { transform: translateY(-140px) translateX(30px) scale(1.1); opacity: 0.4; }
+        75% { transform: translateY(-110px) translateX(-50px) scale(0.85); opacity: 0.7; }
+    }
+
+    .particle {
+        position: absolute;
+        pointer-events: none;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, rgba(74, 147, 219, 0.8), rgba(74, 147, 219, 0.3), transparent);
+        box-shadow: 0 0 12px rgba(74, 147, 219, 0.5);
+        z-index: 1;
+    }
+
+    .particle-1 { 
+        width: 6px; 
+        height: 6px; 
+        bottom: 20%; 
+        left: 15%; 
+        animation: particle-float-1 16s ease-in-out infinite;
+        animation-delay: 0s;
+    }
+
+    .particle-2 { 
+        width: 4px; 
+        height: 4px; 
+        bottom: 30%; 
+        left: 25%; 
+        animation: particle-float-2 18s ease-in-out infinite;
+        animation-delay: 2s;
+    }
+
+    .particle-3 { 
+        width: 5px; 
+        height: 5px; 
+        bottom: 25%; 
+        right: 20%; 
+        animation: particle-float-3 17s ease-in-out infinite;
+        animation-delay: 1s;
+    }
+
+    .particle-4 { 
+        width: 3px; 
+        height: 3px; 
+        bottom: 35%; 
+        right: 10%; 
+        animation: particle-float-4 19s ease-in-out infinite;
+        animation-delay: 3s;
+    }
+
+    .particle-5 { 
+        width: 6px; 
+        height: 6px; 
+        bottom: 15%; 
+        right: 30%; 
+        animation: particle-float-5 20s ease-in-out infinite;
+        animation-delay: 2.5s;
+    }
+
+    /* ─── Badge Enhancement ─── */
+    @keyframes badge-glow-pulse {
+        0%, 100% {
+            box-shadow: 0 0 0 0 rgba(74, 147, 219, 0.4), inset 0 0 20px rgba(74, 147, 219, 0.1);
+        }
+        50% {
+            box-shadow: 0 0 0 8px rgba(74, 147, 219, 0), inset 0 0 30px rgba(74, 147, 219, 0.15);
+        }
+    }
+
+    .badge-powered {
+        position: relative;
+        overflow: hidden;
+        animation: badge-glow-pulse 3s ease-in-out infinite;
+        background: linear-gradient(135deg, rgba(74, 147, 219, 0.08), rgba(74, 147, 219, 0.03));
+    }
+
+    @keyframes shimmer {
+        0%, 100% { transform: translateX(-100%); }
+        50% { transform: translateX(100%); }
+    }
+
+    @keyframes nav-button-shimmer {
+        0%, 100% { transform: translateX(-120%) skewX(-10deg); }
+        50% { transform: translateX(120%) skewX(-10deg); }
+    }
+
+    /* ─── Plans Button Enhancement ─── */
+    @keyframes nav-button-glow {
+        0%, 100% {
+            box-shadow: 0 0 12px rgba(74, 147, 219, 0.4), 0 0 24px rgba(74, 147, 219, 0.15);
+        }
+        50% {
+            box-shadow: 0 0 20px rgba(74, 147, 219, 0.6), 0 0 40px rgba(74, 147, 219, 0.25);
+        }
+    }
+
+    .nav-plans-btn {
+        background: linear-gradient(to top, #78bcf2, #4a93db) !important;
+        color: white !important;
+        border: 1.5px solid rgba(120, 188, 242, 0.5) !important;
+        animation: nav-button-glow 3s ease-in-out infinite;
+        font-weight: 600;
+        position: relative;
+        overflow: hidden;
+        transition: all 0.3s ease;
+    }
+
+    .nav-plans-btn::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+        animation: shimmer 2s ease-in-out infinite;
+    }
+
+    .nav-plans-btn:hover {
+        background: linear-gradient(to top, #68b0ea, #3d86ce) !important;
+        border-color: rgba(120, 188, 242, 0.8) !important;
+        transform: translateY(-2px);
+    }
+
+    .nav-plans-btn:active {
+        transform: translateY(0);
+    }
+
+    /* ─── Logout Button Hover ─── */
+    .logout-btn {
+        transition: all 0.2s ease;
+    }
+
+    .logout-btn:hover {
+        color: #e84040 !important;
+        border-color: rgba(232, 64, 64, 0.4) !important;
+        background-color: rgba(232, 64, 64, 0.08) !important;
+    }
+
+    @keyframes marquee {
+        0% { transform: translateX(0); }
+        100% { transform: translateX(-50%); }
+    }
+
+    .animate-marquee {
+        animation: marquee 40s linear infinite;
+    }
+
+}

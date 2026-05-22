@@ -1,0 +1,12 @@
+{
+    "name": "resumex",
+    "version": "1.0.0",
+    "private": true,
+    "dependencies": {
+        "google-auth-library": "^9.6.3",
+        "jsonwebtoken": "^9.0.2"
+    },
+    "engines": {
+        "node": "24.x"
+    }
+}

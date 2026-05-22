@@ -1,0 +1,17 @@
+{
+    "id": "mit_style",
+    "name": "MIT Style",
+    "description": "Academic-inspired minimalist layout. Clean typographic hierarchy ideal for technical and research positions.",
+    "tags": [
+        "academic",
+        "technical",
+        "minimalist"
+    ],
+    "recommended_for": [
+        "students",
+        "internships",
+        "research",
+        "engineering"
+    ],
+    "preview_color": "#a31f34"
+}

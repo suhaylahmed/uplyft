@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>{{ styles }}</style>
+</head>
+
+<body>
+    <div class="resume-container">
+        <!-- Header -->
+        <div class="resume-header">
+            <h1>{{ contact.name }}</h1>
+            <div class="contact-info">
+                {% if contact.email %}<span>{{ contact.email }}</span>{% endif %}
+                {% if contact.phone %}<span class="contact-separator">|</span><span>{{ contact.phone }}</span>{% endif %}
+                {% if contact.location %}<span class="contact-separator">|</span><span>{{ contact.location }}</span>{% endif %}
+                {% if contact.linkedin %}<span class="contact-separator">|</span><a href="{{ contact.linkedin }}">LinkedIn</a>{% endif %}
+                {% if contact.website %}<span class="contact-separator">|</span><a href="{{ contact.website }}">Portfolio</a>{% endif %}
+            </div>
+        </div>
+
+        <!-- Summary -->
+        {% if summary %}
+        <div class="resume-section">
+            <div class="section-title">About</div>
+            <p class="summary-text">{{ summary }}</p>
+        </div>
+        {% endif %}
+
+        <!-- Experience -->
+        {% if experience and experience|length > 0 %}
+        <div class="resume-section">
+            <div class="section-title">Experience</div>
+            {% for exp in experience %}
+            <div class="entry">
+                <div class="entry-header">
+                    <span class="entry-title">{{ exp.role }}</span>
+                    <span class="entry-dates">{{ exp.dates }}</span>
+                </div>
+                <div class="entry-meta">
+                    <span class="entry-subtitle">{{ exp.company }}</span>
+                    {% if exp.location %}<span class="entry-location">{{ exp.location }}</span>{% endif %}
+                </div>
+                {% if exp.bullets and exp.bullets|length > 0 %}
+                <ul class="bullet-list">
+                    {% for bullet in exp.bullets %}
+                    <li>{{ bullet }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Projects -->
+        {% if projects and projects|length > 0 %}
+        <div class="resume-section">
+            <div class="section-title">Projects</div>
+            {% for proj in projects %}
+            <div class="entry">
+                <div class="entry-header">
+                    <span class="entry-title">{{ proj.name }}</span>
+                    {% if proj.technologies %}<span class="project-tech">{{ proj.technologies }}</span>{% endif %}
+                </div>
+                {% if proj.description %}<p class="summary-text">{{ proj.description }}</p>{% endif %}
+                {% if proj.bullets and proj.bullets|length > 0 %}
+                <ul class="bullet-list">
+                    {% for bullet in proj.bullets %}
+                    <li>{{ bullet }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Education -->
+        {% if education and education|length > 0 %}
+        <div class="resume-section">
+            <div class="section-title">Education</div>
+            {% for edu in education %}
+            <div class="entry">
+                <div class="entry-header">
+                    <span class="entry-title">{{ edu.institution }}</span>
+                    <span class="entry-dates">{{ edu.dates }}</span>
+                </div>
+                <div class="entry-meta">
+                    <span class="entry-subtitle">{{ edu.degree }}</span>
+                    {% if edu.gpa %}<span class="entry-gpa">GPA: {{ edu.gpa }}</span>{% endif %}
+                </div>
+                {% if edu.details and edu.details|length > 0 %}
+                <ul class="bullet-list">
+                    {% for detail in edu.details %}
+                    <li>{{ detail }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Skills -->
+        {% if skills and skills|length > 0 %}
+        <div class="resume-section">
+            <div class="section-title">Skills & Technologies</div>
+            <div class="skills-grid">
+                {% for skill in skills %}
+                <div class="skill-row">
+                    <span class="skill-category">{{ skill.category }}:</span>
+                    <span class="skill-items">{{ skill['items'] | join(', ') }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</body>
+
+</html>

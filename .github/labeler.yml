@@ -1,0 +1,33 @@
+core-architecture:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'backend/app/db/**'
+          - 'backend/app/main.py'
+          - 'backend/alembic/**'
+
+api-change:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'backend/app/routes/**'
+          - 'backend/app/schemas/**'
+
+frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'frontend/**'
+
+docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - '*.md'
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'backend/tests/**'
+
+ci-cd:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'

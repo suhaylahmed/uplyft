@@ -1,0 +1,37 @@
+{
+    "version": 2,
+    "name": "resumex",
+    "buildCommand": "npm install && npm run build",
+    "outputDirectory": "dist",
+    "installCommand": "echo 'Dependencies installed by buildCommand'",
+    "routes": [
+        {
+            "src": "/api/(.*)",
+            "dest": "api/index.py"
+        },
+        {
+            "src": "/docs",
+            "dest": "api/index.py"
+        },
+        {
+            "src": "/openapi.json",
+            "dest": "api/index.py"
+        },
+        {
+            "src": "/redoc",
+            "dest": "api/index.py"
+        },
+        {
+            "handle": "filesystem"
+        },
+        {
+            "src": "/(.*)",
+            "dest": "/index.html"
+        }
+    ],
+    "env": {
+        "VERCEL": "1",
+        "PYTHONPATH": ".",
+        "NODE_VERSION": "24.x"
+    }
+}

@@ -1,0 +1,17 @@
+{
+    "id": "stanford_style",
+    "name": "Stanford Style",
+    "description": "Modern, elegant layout with a contemporary feel. Refined typography inspired by Stanford's design language.",
+    "tags": [
+        "modern",
+        "elegant",
+        "contemporary"
+    ],
+    "recommended_for": [
+        "tech professionals",
+        "startups",
+        "product roles",
+        "designers"
+    ],
+    "preview_color": "#8c1515"
+}

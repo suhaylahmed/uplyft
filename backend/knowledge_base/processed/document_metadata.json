@@ -1,0 +1,170 @@
+{
+  "last_updated": "2026-03-09T00:23:43.700326",
+  "total_documents": 27,
+  "processed": 27,
+  "failed": 0,
+  "documents": [
+    {
+      "id": "eb10a923d43a",
+      "filename": "marketing-manager-market-2026.md",
+      "category": "job_market",
+      "word_count": 571
+    },
+    {
+      "id": "284e21eaa6cf",
+      "filename": "product-manager-market-2026.md",
+      "category": "job_market",
+      "word_count": 635
+    },
+    {
+      "id": "4803e29ae871",
+      "filename": "backend-developer-market-2026.md",
+      "category": "job_market",
+      "word_count": 573
+    },
+    {
+      "id": "52987b746802",
+      "filename": "machine-learning-engineer-market-2026.md",
+      "category": "job_market",
+      "word_count": 629
+    },
+    {
+      "id": "ff3bf3dc4bd0",
+      "filename": "medical-assistant-market-2026.md",
+      "category": "job_market",
+      "word_count": 528
+    },
+    {
+      "id": "f9b45e731f4c",
+      "filename": "consultant-market-2026.md",
+      "category": "job_market",
+      "word_count": 527
+    },
+    {
+      "id": "f7d730e5a67b",
+      "filename": "sales-manager-market-2026.md",
+      "category": "job_market",
+      "word_count": 546
+    },
+    {
+      "id": "273997ba0908",
+      "filename": "software-engineer-market-2026.md",
+      "category": "job_market",
+      "word_count": 555
+    },
+    {
+      "id": "510284940426",
+      "filename": "data-scientist-market-2026.md",
+      "category": "job_market",
+      "word_count": 678
+    },
+    {
+      "id": "864f37fcf159",
+      "filename": "hr-manager-market-2026.md",
+      "category": "job_market",
+      "word_count": 556
+    },
+    {
+      "id": "8c79200bee8e",
+      "filename": "physical-therapist-market-2026.md",
+      "category": "job_market",
+      "word_count": 527
+    },
+    {
+      "id": "53cc2d213959",
+      "filename": "pharmacist-market-2026.md",
+      "category": "job_market",
+      "word_count": 510
+    },
+    {
+      "id": "fc185feb5227",
+      "filename": "accountant-market-2026.md",
+      "category": "job_market",
+      "word_count": 546
+    },
+    {
+      "id": "ea8c8800fe08",
+      "filename": "graphic-designer-market-2026.md",
+      "category": "job_market",
+      "word_count": 580
+    },
+    {
+      "id": "b544a16c3e60",
+      "filename": "physician-doctor-market-2026.md",
+      "category": "job_market",
+      "word_count": 538
+    },
+    {
+      "id": "f5cde06129ff",
+      "filename": "devops-engineer-market-2026.md",
+      "category": "job_market",
+      "word_count": 583
+    },
+    {
+      "id": "4e43f387c8c8",
+      "filename": "lawyer-market-2026.md",
+      "category": "job_market",
+      "word_count": 552
+    },
+    {
+      "id": "13118f325252",
+      "filename": "full-stack-developer-market-2026.md",
+      "category": "job_market",
+      "word_count": 553
+    },
+    {
+      "id": "5cf9c06b4eae",
+      "filename": "data-analyst-market-2026.md",
+      "category": "job_market",
+      "word_count": 602
+    },
+    {
+      "id": "eb3a224581a6",
+      "filename": "frontend-developer-market-2026.md",
+      "category": "job_market",
+      "word_count": 546
+    },
+    {
+      "id": "bdb5672c5c8b",
+      "filename": "operations-manager-market-2026.md",
+      "category": "job_market",
+      "word_count": 537
+    },
+    {
+      "id": "58d0629988e3",
+      "filename": "financial-analyst-market-2026.md",
+      "category": "job_market",
+      "word_count": 567
+    },
+    {
+      "id": "727a0919433b",
+      "filename": "registered-nurse-market-2026.md",
+      "category": "job_market",
+      "word_count": 527
+    },
+    {
+      "id": "aa6a5eae3a12",
+      "filename": "ui-ux-designer-market-2026.md",
+      "category": "job_market",
+      "word_count": 618
+    },
+    {
+      "id": "a1ada556e2f5",
+      "filename": "project-manager-market-2026.md",
+      "category": "job_market",
+      "word_count": 531
+    },
+    {
+      "id": "d712c2495311",
+      "filename": "teacher-educator-market-2026.md",
+      "category": "job_market",
+      "word_count": 549
+    },
+    {
+      "id": "c801f5d8c940",
+      "filename": "cybersecurity-analyst-market-2026.md",
+      "category": "job_market",
+      "word_count": 604
+    }
+  ]
+}

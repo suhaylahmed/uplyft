@@ -1,0 +1,183 @@
+/* ATS Classic Resume Template Styles */
+@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500;600;700&family=Source+Sans+3:wght@300;400;500;600&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Source Sans 3', 'Calibri', sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.45;
+    color: #1a1a1a;
+    background: #ffffff;
+}
+
+.resume-container {
+    max-width: 8.5in;
+    margin: 0 auto;
+    padding: 0.55in 0.65in;
+}
+
+/* Header */
+.resume-header {
+    text-align: center;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1.5px solid #1a1a1a;
+}
+
+.resume-header h1 {
+    font-family: 'EB Garamond', 'Times New Roman', serif;
+    font-size: 22pt;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #1a1a1a;
+    margin-bottom: 6px;
+}
+
+.contact-info {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 9.5pt;
+    color: #333;
+}
+
+.contact-info a {
+    color: #1a1a1a;
+    text-decoration: none;
+}
+
+.contact-separator {
+    color: #999;
+}
+
+/* Section */
+.resume-section {
+    margin-bottom: 12px;
+}
+
+.section-title {
+    font-family: 'EB Garamond', 'Times New Roman', serif;
+    font-size: 12pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: #1a1a1a;
+    border-bottom: 1px solid #1a1a1a;
+    padding-bottom: 2px;
+    margin-bottom: 8px;
+}
+
+/* Summary */
+.summary-text {
+    font-size: 10pt;
+    line-height: 1.5;
+    color: #333;
+}
+
+/* Experience & Education Entries */
+.entry {
+    margin-bottom: 10px;
+}
+
+.entry-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+}
+
+.entry-title {
+    font-weight: 600;
+    font-size: 10.5pt;
+    color: #1a1a1a;
+}
+
+.entry-subtitle {
+    font-style: italic;
+    font-size: 10pt;
+    color: #444;
+}
+
+.entry-dates {
+    font-size: 9.5pt;
+    color: #555;
+    white-space: nowrap;
+}
+
+.entry-location {
+    font-size: 9.5pt;
+    color: #555;
+    font-style: italic;
+}
+
+.entry-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+/* Bullet Points */
+.bullet-list {
+    list-style: none;
+    padding-left: 0;
+    margin-top: 4px;
+}
+
+.bullet-list li {
+    padding-left: 16px;
+    position: relative;
+    margin-bottom: 2px;
+    font-size: 10pt;
+    line-height: 1.45;
+}
+
+.bullet-list li::before {
+    content: '•';
+    position: absolute;
+    left: 4px;
+    color: #444;
+}
+
+/* Skills */
+.skills-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.skill-row {
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 10pt;
+}
+
+.skill-category {
+    font-weight: 600;
+    min-width: 140px;
+    color: #1a1a1a;
+}
+
+.skill-items {
+    color: #333;
+}
+
+/* Projects */
+.project-tech {
+    font-size: 9pt;
+    color: #666;
+    font-style: italic;
+    margin-top: 2px;
+}
+
+/* GPA styling */
+.entry-gpa {
+    font-size: 9.5pt;
+    color: #444;
+}

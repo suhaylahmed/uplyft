@@ -1,0 +1,185 @@
+/* Stanford Style Resume Template */
+@import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&family=DM+Sans:wght@300;400;500;600;700&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'DM Sans', 'Helvetica Neue', sans-serif;
+    font-size: 10pt;
+    line-height: 1.45;
+    color: #2d2d2d;
+    background: #ffffff;
+}
+
+.resume-container {
+    max-width: 8.5in;
+    margin: 0 auto;
+    padding: 0.5in 0.65in;
+}
+
+/* Header */
+.resume-header {
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 2.5px solid #8c1515;
+}
+
+.resume-header h1 {
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 24pt;
+    font-weight: 700;
+    color: #8c1515;
+    margin-bottom: 6px;
+    letter-spacing: -0.3px;
+}
+
+.contact-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 14px;
+    font-size: 9pt;
+    color: #666;
+}
+
+.contact-info a {
+    color: #8c1515;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.contact-separator {
+    color: #ddd;
+}
+
+/* Section */
+.resume-section {
+    margin-bottom: 14px;
+}
+
+.section-title {
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 11.5pt;
+    font-weight: 700;
+    color: #8c1515;
+    margin-bottom: 8px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid #e8e0de;
+    letter-spacing: 0.3px;
+}
+
+/* Summary */
+.summary-text {
+    font-size: 9.5pt;
+    line-height: 1.6;
+    color: #444;
+}
+
+/* Entries */
+.entry {
+    margin-bottom: 10px;
+}
+
+.entry-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.entry-title {
+    font-weight: 700;
+    font-size: 10.5pt;
+    color: #222;
+}
+
+.entry-subtitle {
+    font-weight: 500;
+    font-size: 10pt;
+    color: #444;
+}
+
+.entry-dates {
+    font-size: 9pt;
+    color: #8c1515;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.entry-location {
+    font-size: 9pt;
+    color: #777;
+}
+
+.entry-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 1px;
+}
+
+/* Bullet Points */
+.bullet-list {
+    list-style: none;
+    padding-left: 0;
+    margin-top: 4px;
+}
+
+.bullet-list li {
+    padding-left: 16px;
+    position: relative;
+    margin-bottom: 2.5px;
+    font-size: 9.5pt;
+    line-height: 1.5;
+    color: #333;
+}
+
+.bullet-list li::before {
+    content: '–';
+    position: absolute;
+    left: 2px;
+    color: #8c1515;
+    font-weight: 600;
+}
+
+/* Skills */
+.skills-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 4px;
+}
+
+.skill-row {
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 9.5pt;
+    align-items: baseline;
+}
+
+.skill-category {
+    font-weight: 600;
+    min-width: 140px;
+    color: #2d2d2d;
+}
+
+.skill-items {
+    color: #555;
+}
+
+/* Projects */
+.project-tech {
+    font-size: 8.5pt;
+    color: #8c1515;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+
+.entry-gpa {
+    font-size: 9pt;
+    color: #666;
+    font-weight: 500;
+}

@@ -1,0 +1,13 @@
+<svg viewBox="0 0 2000 2000" xmlns="http://www.w3.org/2000/svg">
+  <!-- Left wing -->
+  <polygon points="500,200 280,600 400,900 680,600" fill="#1e40af"/>
+  
+  <!-- Right wing -->
+  <polygon points="1500,200 1720,600 1600,900 1320,600" fill="#1e40af"/>
+  
+  <!-- Center hexagon -->
+  <polygon points="1000,700 1100,800 1100,1000 1000,1100 900,1000 900,800" fill="#1e40af"/>
+  
+  <!-- Tie/trapezoid bottom -->
+  <polygon points="750,1100 1250,1100 1350,1900 650,1900" fill="#1e40af"/>
+</svg>

@@ -1,0 +1,16 @@
+{
+    "id": "ats_classic",
+    "name": "ATS Classic",
+    "description": "Clean, ATS-friendly layout with traditional formatting. Optimized to pass automated screening systems.",
+    "tags": [
+        "ats-friendly",
+        "professional",
+        "traditional"
+    ],
+    "recommended_for": [
+        "experienced professionals",
+        "corporate roles",
+        "any industry"
+    ],
+    "preview_color": "#2563eb"
+}
