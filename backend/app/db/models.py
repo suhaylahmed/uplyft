@@ -880,5 +880,4 @@ Index("idx_job_applications_user_status", JobApplication.user_id, JobApplication
 Index("idx_job_applications_user_applied", JobApplication.user_id, JobApplication.applied_at.desc())
 Index("idx_ai_insights_user_unread", AIInsight.user_id, AIInsight.is_read, AIInsight.priority)
 Index("idx_learning_items_type_provider", LearningItem.item_type, LearningItem.provider)
-Index("idx_learning_items_tags", LearningItem.tags)  # SQLite/PostgreSQL JSON indexing
 Index("idx_learning_items_level", LearningItem.level)

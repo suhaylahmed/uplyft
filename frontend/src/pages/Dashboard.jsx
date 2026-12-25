@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getDashboardSummary, saveResumeRating } from '../api/dashboard';
+import { getStreak, saveResumeRating } from '../api/dashboard';
 import {
     WelcomeHero,
     CreditCard,
@@ -13,12 +13,7 @@ import { useAppStore } from '../store/useAppStore';
 import ErrorBoundary from '../components/ErrorBoundary';
 
 const Dashboard = () => {
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const [dashboardData, setDashboardData] = useState({
-        streak: { days: 0, isActive: false },
-    });
-
+    const [streak, setStreak] = useState({ days: 0, isActive: false });
 
     const userName = localStorage.getItem('userName') || 'User';
     const credits = useAppStore((state) => state.credits?.balance ?? 0);
@@ -43,57 +38,12 @@ const Dashboard = () => {
         }
     }, [ratingResults]);
 
+    // The page renders immediately; each card loads its own data
     useEffect(() => {
-        fetchData();
+        getStreak().then(setStreak).catch(() => {
+            // non-fatal: the streak card keeps its default
+        });
     }, []);
-
-    const fetchData = async () => {
-        try {
-            setIsLoading(true);
-            const [summaryData] = await Promise.all([
-                getDashboardSummary().catch(() => ({})),
-            ]);
-
-            setDashboardData({
-                streak: summaryData.streak || { days: 0, isActive: false },
-            });
-        } catch (err) {
-            console.error('Failed to fetch dashboard data:', err);
-            setError('Failed to load dashboard data');
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    if (isLoading) {
-        return (
-            <div className="min-h-screen bg-[var(--bg-primary)]">
-                <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                    <div className="flex items-center justify-center py-20">
-                        <div className="w-8 h-8 border-2 border-[var(--border-subtle)] border-t-[var(--accent-primary)] rounded-full animate-spin" />
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    if (error) {
-        return (
-            <div className="min-h-screen bg-[var(--bg-primary)]">
-                <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                    <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
-                        <p className="text-red-600">{error}</p>
-                        <button
-                            onClick={fetchData}
-                            className="mt-4 px-4 py-2 text-sm font-medium text-red-700 hover:text-red-800 transition-colors"
-                        >
-                            Retry
-                        </button>
-                    </div>
-                </div>
-            </div>
-        );
-    }
 
     return (
         <ErrorBoundary>
@@ -105,8 +55,8 @@ const Dashboard = () => {
                     <WelcomeHero userName={userName} plan={subscriptionTier} billingCycle={billingCycle} />
                     <CreditCard balance={credits} />
                     <StreakCard
-                        days={dashboardData.streak.days}
-                        isActive={dashboardData.streak.isActive}
+                        days={streak.days}
+                        isActive={streak.isActive}
                     />
                 </div>
 

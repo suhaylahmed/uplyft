@@ -11,7 +11,7 @@ class ErrorBoundary extends Component {
     }
 
     componentDidCatch(error, errorInfo) {
-        console.error('Dashboard error:', error, errorInfo);
+        console.error('Page error:', error, errorInfo);
     }
 
     render() {
@@ -25,7 +25,7 @@ class ErrorBoundary extends Component {
                             </svg>
                         </div>
                         <h2 className="text-lg font-semibold text-[#1e293b] mb-2">Something went wrong</h2>
-                        <p className="text-sm text-[#64748b] mb-4">The dashboard encountered an error. Try refreshing the page.</p>
+                        <p className="text-sm text-[#64748b] mb-4">This page ran into a problem. Try refreshing it.</p>
                         <button
                             onClick={() => {
                                 this.setState({ hasError: false, error: null });

@@ -24,6 +24,9 @@ from app.services.entitlement_service import EntitlementService
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+# Handlers here are plain `def` on purpose: they do blocking DB/HTTP work, so
+# FastAPI must run them in its threadpool instead of stalling the event loop.
+
 # Dependency functions for use in other routes
 def get_current_user(
     authorization: Optional[str] = Header(None),
@@ -104,7 +107,7 @@ def create_session(db: Session, user_id: str) -> str:
 
 
 @router.post("/google", response_model=AuthResponse)
-async def google_auth(auth_data: GoogleAuthRequest, db: Session = Depends(get_db)):
+def google_auth(auth_data: GoogleAuthRequest, db: Session = Depends(get_db)):
     """
     Verify Google OAuth credential and authenticate user.
     Expects JSON body: { "credential": "<GOOGLE_ID_TOKEN>" }
@@ -129,7 +132,8 @@ async def google_auth(auth_data: GoogleAuthRequest, db: Session = Depends(get_db
                 idinfo = id_token.verify_oauth2_token(
                     credential,
                     google_requests.Request(),
-                    GOOGLE_CLIENT_ID
+                    GOOGLE_CLIENT_ID,
+                    clock_skew_in_seconds=10,
                 )
                 
                 # Verify issuer
@@ -285,13 +289,13 @@ async def google_auth(auth_data: GoogleAuthRequest, db: Session = Depends(get_db
 
 
 @router.get("/me")
-async def me_endpoint(current_user: models.User = Depends(require_user)):
+def me_endpoint(current_user: models.User = Depends(require_user)):
     """Get current authenticated user"""
     return EntitlementService.build_user_state_payload(current_user)
 
 
 @router.post("/logout")
-async def logout(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
+def logout(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
     """Logout user by invalidating session"""
     if authorization and authorization.startswith("Bearer "):
         token = authorization.replace("Bearer ", "")

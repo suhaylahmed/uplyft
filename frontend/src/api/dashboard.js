@@ -25,6 +25,15 @@ export const getDashboardSummary = async () => {
 };
 
 /**
+ * Get the user's activity streak
+ * @returns {Promise<{days: number, isActive: boolean, longestStreak: number}>}
+ */
+export const getStreak = async () => {
+    const response = await client.get('/dashboard/streak');
+    return response.data;
+};
+
+/**
  * Get performance scorecard data
  * @returns {Promise<ScorecardData>}
  */
@@ -384,6 +393,7 @@ export const getDocumentDownloadUrl = async (docId) => {
 
 export default {
     getDashboardSummary,
+    getStreak,
     getScorecard,
     getActions,
     getChecklist,

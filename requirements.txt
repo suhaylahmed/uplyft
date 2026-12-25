@@ -23,7 +23,7 @@ google-auth>=2.23.0
 # =============================================================================
 # DATABASE
 # =============================================================================
-sqlalchemy>=2.0.0
+sqlalchemy>=2.0.0,<2.1  # 2.1 defaults postgresql:// URLs to psycopg 3; we ship psycopg2
 alembic>=1.12.0
 aiosqlite>=0.19.0
 psycopg2-binary>=2.9.0

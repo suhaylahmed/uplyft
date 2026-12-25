@@ -60,7 +60,10 @@ const LoginPage = () => {
             navigate(buildPostLoginDestination(), { replace: true });
         } catch (err) {
             console.error('Google auth error:', err);
-            setError(err.message || 'Authentication failed. Please try again.');
+            // fetch() rejects with a TypeError when the server can't be reached at all
+            setError(err instanceof TypeError
+                ? "We can't reach our server right now. Please try again in a minute."
+                : err.message || 'Authentication failed. Please try again.');
         } finally {
             setIsLoading(false);
         }

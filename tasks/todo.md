@@ -1,0 +1,32 @@
+# Prod crash: Railway `rizzumex` (2026-12-25)
+
+- [x] Read crash logs: `ModuleNotFoundError: No module named 'psycopg'`
+- [x] Root cause: unpinned `sqlalchemy>=2.0.0` resolved to 2.1 on the 2026-10-12 rebuild. 2.1 uses psycopg 3 for `postgresql://` URLs; we ship psycopg2
+- [x] Pin `sqlalchemy>=2.0.0,<2.1` in `requirements.txt` and `backend/requirements.txt`
+- [x] Verify: crash reproduced on 2.1.10, app boots and `/health` returns 200 on 2.0.59
+- [ ] Set `OPENAI_API_KEY` on Railway (prod only has `GEMINI_API_KEY`)
+- [ ] Deploy, then confirm deployment SUCCESS and `/health` 200
+
+## Review
+- Tests: 423 passed, 30 failed, 1 collection error; identical set with and without the pin.
+- The crashed deployment was a CLI upload ("Migrate AI provider to Gemini 3.6 Flash") whose source is not in this folder or on GitHub. Deploying this folder replaces it with the OpenAI version.
+- Separate bug: `idx_learning_items_tags` is a btree index on a JSON column, so `init_db()` fails on an empty Postgres database.
+
+# Google sign-in and slow dashboard (2026-12-25)
+
+- [x] Sign-in cause 1: backend crashed (see above)
+- [x] Sign-in cause 2: prod database unreachable. Supabase answers "tenant/user not found" and the project's hostnames no longer resolve, so the project is paused or deleted
+- [x] Google client ID is fine: the button loads for uplyft.pro and www.uplyft.pro
+- [x] Dashboard cause: Railway is in US West, the database in Mumbai; `/dashboard/summary` made about ten sequential queries, inside `async def` handlers that blocked every other request; one 2 MB JS bundle
+- [x] Backend: sync handlers for auth + dashboard, session and user loaded in one query, 10s Google clock-skew allowance
+- [x] Backend: dropped the invalid btree index on `learning_items.tags`, so tables can be created on a fresh Postgres database
+- [x] Frontend: dashboard renders at once, only fetches the streak it uses, pages are split into chunks, clear message when the server is unreachable; a missing page file reloads once, then shows an error
+- [x] Supabase project restored: 57 users, schema matches the code, sign-in and dashboard queries pass read-only against it
+- [ ] Railway: move region to Singapore; fix fallback start command `backend.app.main:app` (crashes) before `railway.json` stops being read on 2027-01-01
+- [ ] Deploy, then confirm "Database initialized successfully" and a real sign-in
+
+## Review
+Simulated 220 ms (US West) and 60 ms (Singapore) round trips to the database:
+- Blank spinner 2.9s -> none; all cards 4.5s -> 1.1s (US West) / 0.3s (Singapore); repeat sign-in 3.4s -> 1.0s (Singapore only)
+- First-load JS 2,095 KB -> 323 KB, plus about 370 KB for the dashboard
+- Tests: the same 30 failures and 1 collection error as before

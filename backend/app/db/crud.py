@@ -3,7 +3,7 @@ CRUD operations for database models
 """
 from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any, Tuple
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import desc, func, and_
 
 from app.db import models
@@ -84,7 +84,10 @@ class UserSettingsCRUD:
 class SessionCRUD:
     @staticmethod
     def get_by_token(db: Session, token: str) -> Optional[models.UserSession]:
-        return db.query(models.UserSession).filter(
+        # Load the user in the same round trip: every authenticated request needs it
+        return db.query(models.UserSession).options(
+            joinedload(models.UserSession.user)
+        ).filter(
             models.UserSession.token == token,
             models.UserSession.is_active == True,
             models.UserSession.expires_at > datetime.utcnow()

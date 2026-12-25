@@ -26,6 +26,9 @@ router = APIRouter()
 settings = get_settings()
 logger = logging.getLogger(__name__)
 
+# Handlers here are plain `def` on purpose: they do blocking DB/storage work, so
+# FastAPI must run them in its threadpool instead of stalling the event loop.
+
 
 # Pydantic Models
 class ActionItem(BaseModel):
@@ -363,7 +366,7 @@ def build_personalized_checklist(
 # API Endpoints
 
 @router.get("/summary", response_model=DashboardSummaryResponse)
-async def get_dashboard_summary(
+def get_dashboard_summary(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)
 ):
@@ -538,7 +541,7 @@ async def get_dashboard_summary(
 
 
 @router.get("/user-documents")
-async def get_user_documents(
+def get_user_documents(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)
 ):
@@ -566,7 +569,7 @@ async def get_user_documents(
 
 
 @router.get("/actions")
-async def get_actions(
+def get_actions(
     current_user: models.User = Depends(require_user)
 ):
     """Get prioritized next actions"""
@@ -579,7 +582,7 @@ async def get_actions(
 
 
 @router.get("/versions", response_model=List[ResumeVersionResponse])
-async def get_resume_versions(
+def get_resume_versions(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)
 ):
@@ -602,7 +605,7 @@ async def get_resume_versions(
 
 
 @router.post("/versions")
-async def create_resume_version(
+def create_resume_version(
     request: CreateResumeVersionRequest,
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)
@@ -642,7 +645,7 @@ async def create_resume_version(
 
 
 @router.get("/applications")
-async def get_job_applications(
+def get_job_applications(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db),
     status: Optional[str] = None
@@ -671,7 +674,7 @@ async def get_job_applications(
 
 
 @router.post("/applications")
-async def create_job_application(
+def create_job_application(
     request: CreateJobApplicationRequest,
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)
@@ -715,7 +718,7 @@ async def create_job_application(
 
 
 @router.patch("/applications/{application_id}")
-async def update_application_status(
+def update_application_status(
     application_id: str,
     request: UpdateApplicationStatusRequest,
     current_user: models.User = Depends(require_user),
@@ -753,7 +756,7 @@ async def update_application_status(
 
 
 @router.get("/funnel")
-async def get_application_funnel(
+def get_application_funnel(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)
 ):
@@ -766,7 +769,7 @@ async def get_application_funnel(
 
 
 @router.get("/activities")
-async def get_recent_activities(
+def get_recent_activities(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db),
     limit: int = 10
@@ -791,7 +794,7 @@ async def get_recent_activities(
 
 
 @router.get("/insights")
-async def get_ai_insights(
+def get_ai_insights(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db),
     unread_only: bool = False
@@ -818,7 +821,7 @@ async def get_ai_insights(
 
 
 @router.post("/insights/{insight_id}/read")
-async def mark_insight_read(
+def mark_insight_read(
     insight_id: str,
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)
@@ -839,7 +842,7 @@ async def mark_insight_read(
 
 
 @router.post("/checklist/{item_index}")
-async def update_checklist_item(
+def update_checklist_item(
     item_index: str,
     completed: bool,
     current_user: models.User = Depends(require_user),
@@ -855,7 +858,7 @@ async def update_checklist_item(
 
 
 @router.get("/streak")
-async def get_user_streak(
+def get_user_streak(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)
 ):
@@ -873,7 +876,7 @@ async def get_user_streak(
 
 
 @router.get("/weekly-goal")
-async def get_weekly_goal(
+def get_weekly_goal(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)
 ):
@@ -891,7 +894,7 @@ async def get_weekly_goal(
 
 
 @router.get("/suitable-jobs")
-async def get_suitable_jobs(
+def get_suitable_jobs(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db),
     limit: int = 5
@@ -931,7 +934,7 @@ async def get_suitable_jobs(
 
 
 @router.get("/resume-rating")
-async def get_resume_rating(
+def get_resume_rating(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)
 ):
@@ -947,7 +950,7 @@ async def get_resume_rating(
 
 
 @router.post("/resume-rating")
-async def save_resume_rating(
+def save_resume_rating(
     body: dict,
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db),
@@ -966,7 +969,7 @@ async def save_resume_rating(
 
 
 @router.get("/user-documents/{doc_id}/download")
-async def download_user_document(
+def download_user_document(
     doc_id: str,
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db)

@@ -1,27 +1,36 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import Hero from './components/Hero';
 import Differentiators from './components/Differentiators';
 import Pricing from './components/Pricing';
 import Navbar from './components/Navbar';
+import ErrorBoundary from './components/ErrorBoundary';
 import InsufficientCreditsModal from './components/InsufficientCreditsModal';
-import Dashboard from './pages/Dashboard';
-import PricingPage from './pages/PricingPage';
-import TailorResumePage from './pages/TailorResumePage';
-import JobsForYouPage from './pages/JobsForYouPage';
-import ResumeRatingPage from './pages/ResumeRatingPage';
-import EnhanceResumePage from './pages/EnhanceResumePage';
-import ResumeBuilderPage from './pages/ResumeBuilderPage';
-import EvaluationDetailPage from './pages/EvaluationDetailPage';
-import PipelinePage from './pages/PipelinePage';
-import StoryBankPage from './pages/StoryBankPage';
-import InterviewPrepPage from './pages/InterviewPrepPage';
-import InsightsPage from './pages/InsightsPage';
-import ScannerSettingsPage from './pages/ScannerSettingsPage';
-import LoginPage from './pages/LoginPage';
-import ContactPage from './pages/ContactPage';
 import Logo from './components/Logo';
 import { refreshAuthState } from './lib/authSession';
+
+// Each page is its own chunk, so a visit only downloads the page it opens
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const PricingPage = lazy(() => import('./pages/PricingPage'));
+const TailorResumePage = lazy(() => import('./pages/TailorResumePage'));
+const JobsForYouPage = lazy(() => import('./pages/JobsForYouPage'));
+const ResumeRatingPage = lazy(() => import('./pages/ResumeRatingPage'));
+const EnhanceResumePage = lazy(() => import('./pages/EnhanceResumePage'));
+const ResumeBuilderPage = lazy(() => import('./pages/ResumeBuilderPage'));
+const EvaluationDetailPage = lazy(() => import('./pages/EvaluationDetailPage'));
+const PipelinePage = lazy(() => import('./pages/PipelinePage'));
+const StoryBankPage = lazy(() => import('./pages/StoryBankPage'));
+const InterviewPrepPage = lazy(() => import('./pages/InterviewPrepPage'));
+const InsightsPage = lazy(() => import('./pages/InsightsPage'));
+const ScannerSettingsPage = lazy(() => import('./pages/ScannerSettingsPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+
+const PageLoader = () => (
+    <div className="flex items-center justify-center py-20">
+        <div className="w-8 h-8 border-2 border-[var(--border-subtle)] border-t-[var(--accent-primary)] rounded-full animate-spin" />
+    </div>
+);
 
 const HomePage = () => {
     return (
@@ -70,7 +79,9 @@ const AuthenticatedLayout = () => {
         <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-primary)' }}>
             <Navbar />
             <main className="page-transition pb-16 md:pb-0">
-                <Outlet />
+                <Suspense fallback={<PageLoader />}>
+                    <Outlet />
+                </Suspense>
             </main>
         </div>
     );
@@ -125,44 +136,48 @@ const App = () => {
                 feature={creditModal.feature}
             />
             <Router>
-                <Routes>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/login" element={<LoginPage />} />
-                    <Route path="/pricing" element={<PricingPage />} />
-                    <Route path="/contact" element={<ContactPage />} />
-                    {/* Legacy route - redirect to new tailor-resume page */}
-                    <Route
-                        path="/demo"
-                        element={
-                            <ProtectedRoute>
-                                <Navigate to="/tailor-resume" replace />
-                            </ProtectedRoute>
-                        }
-                    />
-                    {/* Jobs For You — standalone public route (has its own layout) */}
-                    <Route path="/jobs-for-you" element={<JobsForYouPage />} />
+                <ErrorBoundary>
+                <Suspense fallback={<PageLoader />}>
+                    <Routes>
+                        <Route path="/" element={<HomePage />} />
+                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/pricing" element={<PricingPage />} />
+                        <Route path="/contact" element={<ContactPage />} />
+                        {/* Legacy route - redirect to new tailor-resume page */}
+                        <Route
+                            path="/demo"
+                            element={
+                                <ProtectedRoute>
+                                    <Navigate to="/tailor-resume" replace />
+                                </ProtectedRoute>
+                            }
+                        />
+                        {/* Jobs For You — standalone public route (has its own layout) */}
+                        <Route path="/jobs-for-you" element={<JobsForYouPage />} />
 
-                    {/* Authenticated routes with navbar */}
-                    <Route
-                        element={
-                            <ProtectedRoute>
-                                <AuthenticatedLayout />
-                            </ProtectedRoute>
-                        }
-                    >
-                        <Route path="/dashboard" element={<Dashboard />} />
-                        <Route path="/tailor-resume" element={<TailorResumePage />} />
-                        <Route path="/resume-rating" element={<ResumeRatingPage />} />
-                        <Route path="/enhance-resume" element={<EnhanceResumePage />} />
-                        <Route path="/resume-builder" element={<ResumeBuilderPage />} />
-                        <Route path="/evaluate/:id" element={<EvaluationDetailPage />} />
-                        <Route path="/pipeline" element={<PipelinePage />} />
-                        <Route path="/stories" element={<StoryBankPage />} />
-                        <Route path="/interview-prep/:company" element={<InterviewPrepPage />} />
-                        <Route path="/insights" element={<InsightsPage />} />
-                        <Route path="/scanner-settings" element={<ScannerSettingsPage />} />
-                    </Route>
-                </Routes>
+                        {/* Authenticated routes with navbar */}
+                        <Route
+                            element={
+                                <ProtectedRoute>
+                                    <AuthenticatedLayout />
+                                </ProtectedRoute>
+                            }
+                        >
+                            <Route path="/dashboard" element={<Dashboard />} />
+                            <Route path="/tailor-resume" element={<TailorResumePage />} />
+                            <Route path="/resume-rating" element={<ResumeRatingPage />} />
+                            <Route path="/enhance-resume" element={<EnhanceResumePage />} />
+                            <Route path="/resume-builder" element={<ResumeBuilderPage />} />
+                            <Route path="/evaluate/:id" element={<EvaluationDetailPage />} />
+                            <Route path="/pipeline" element={<PipelinePage />} />
+                            <Route path="/stories" element={<StoryBankPage />} />
+                            <Route path="/interview-prep/:company" element={<InterviewPrepPage />} />
+                            <Route path="/insights" element={<InsightsPage />} />
+                            <Route path="/scanner-settings" element={<ScannerSettingsPage />} />
+                        </Route>
+                    </Routes>
+                </Suspense>
+                </ErrorBoundary>
             </Router>
         </>
     );
