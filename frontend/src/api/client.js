@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { TAILOR_IS_FREE } from '../config/pricing';
 
 /**
  * Single source of truth for API base URL
@@ -158,7 +159,7 @@ client.interceptors.response.use(
         }
 
         // Match the main /analyze endpoint (exact — not sub-paths like /analyze/save-tailored)
-        if (url === '/analyze' || url.endsWith('/analyze')) {
+        if (!TAILOR_IS_FREE && (url === '/analyze' || url.endsWith('/analyze'))) {
             window.dispatchEvent(
                 new CustomEvent('credit-deduction', { detail: { cost: 4 } })
             );

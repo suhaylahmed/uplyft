@@ -5,7 +5,7 @@
 - [x] Pin `sqlalchemy>=2.0.0,<2.1` in `requirements.txt` and `backend/requirements.txt`
 - [x] Verify: crash reproduced on 2.1.10, app boots and `/health` returns 200 on 2.0.59
 - [ ] Set `OPENAI_API_KEY` on Railway (prod only has `GEMINI_API_KEY`)
-- [ ] Deploy, then confirm deployment SUCCESS and `/health` 200
+- [x] Deployed a071c87b, `/health` 200
 
 ## Review
 - Tests: 423 passed, 30 failed, 1 collection error; identical set with and without the pin.
@@ -22,11 +22,19 @@
 - [x] Backend: dropped the invalid btree index on `learning_items.tags`, so tables can be created on a fresh Postgres database
 - [x] Frontend: dashboard renders at once, only fetches the streak it uses, pages are split into chunks, clear message when the server is unreachable; a missing page file reloads once, then shows an error
 - [x] Supabase project restored: 57 users, schema matches the code, sign-in and dashboard queries pass read-only against it
-- [ ] Railway: move region to Singapore; fix fallback start command `backend.app.main:app` (crashes) before `railway.json` stops being read on 2027-01-01
-- [ ] Deploy, then confirm "Database initialized successfully" and a real sign-in
+- [x] Railway: moved to Singapore, start command set to `api.index:app` in the service settings
+- [x] Deployed a071c87b (deployment 6530e671): SUCCESS, "Database initialized successfully", API answers from uplyft.pro
+- [ ] Try one real Google sign-in
 
 ## Review
 Simulated 220 ms (US West) and 60 ms (Singapore) round trips to the database:
 - Blank spinner 2.9s -> none; all cards 4.5s -> 1.1s (US West) / 0.3s (Singapore); repeat sign-in 3.4s -> 1.0s (Singapore only)
 - First-load JS 2,095 KB -> 323 KB, plus about 370 KB for the dashboard
 - Tests: the same 30 failures and 1 collection error as before
+
+# Tailor to JD free for the hackathon (2026-12-25)
+
+- [x] No plan or credits needed for any Tailor step (`/analyze`, `/analyze/auto-select-keywords`, `/analyze/tailor-with-keywords`, recommendations); sign-in still required to tailor
+- [x] Keyword popup opened off-screen: `.page-transition` kept its transform after the animation
+- [ ] After the hackathon: set `TAILOR_IS_FREE = false` in `frontend/src/config/pricing.js` and `TAILOR_IS_FREE=false` on Railway
+- [ ] Before 2027-01-14: move off `gpt-4o` and `gpt-4o-mini` (OpenAI shuts them down; it recommends `gpt-6-luna`)

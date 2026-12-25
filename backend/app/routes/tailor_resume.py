@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/tailor-resume", tags=["tailor-resume"])
 
 
 def _ensure_tailor_paid_access(user: models.User) -> None:
-    if EntitlementService.has_paid_access(user):
+    if get_settings().tailor_is_free or EntitlementService.has_paid_access(user):
         return
 
     if user.plan_expires_at:
@@ -181,7 +181,7 @@ async def get_recommendations(
     # Credit gate
     settings = get_settings()
     _ensure_tailor_paid_access(current_user)
-    credits_needed = settings.credits_per_feature["TAILOR_TO_JD"]
+    credits_needed = 0 if settings.tailor_is_free else settings.credits_per_feature["TAILOR_TO_JD"]
     balance = CreditService.check_balance(db, current_user.id)
     if balance < credits_needed:
         raise HTTPException(
@@ -216,7 +216,8 @@ async def get_recommendations(
         
         # Deduct credits after successful processing
         try:
-            CreditService.deduct_credits(db, current_user.id, settings.credits_per_feature["TAILOR_TO_JD"], "TAILOR_TO_JD", description="Tailor to JD")
+            if credits_needed:
+                CreditService.deduct_credits(db, current_user.id, credits_needed, "TAILOR_TO_JD", description="Tailor to JD")
         except InsufficientCreditsError:
             pass
 

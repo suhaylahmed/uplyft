@@ -56,7 +56,7 @@ router = APIRouter()
 
 
 def _ensure_tailor_paid_access(user: models.User) -> None:
-    if EntitlementService.has_paid_access(user):
+    if get_settings().tailor_is_free or EntitlementService.has_paid_access(user):
         return
 
     if user.plan_expires_at:
@@ -90,9 +90,9 @@ async def analyze_resume_job(
     if current_user:
         request.state.user_id = current_user.id
 
-    # Credit gate
+    # Credit gate (this endpoint is step 1 of Tailor to JD)
     settings = get_settings()
-    if current_user:
+    if current_user and not settings.tailor_is_free:
         credits_needed = settings.credits_per_feature["AI_REVIEW"]
         balance = CreditService.check_balance(db, current_user.id)
         if balance < credits_needed:
@@ -252,7 +252,7 @@ async def analyze_resume_job(
             response_data["saved_resume_id"] = saved_resume_id
 
         # Deduct credits after successful processing
-        if current_user:
+        if current_user and not settings.tailor_is_free:
             try:
                 CreditService.deduct_credits(db, current_user.id, settings.credits_per_feature["AI_REVIEW"], "AI_REVIEW", description="AI Resume Analysis")
             except InsufficientCreditsError:
@@ -724,7 +724,7 @@ async def tailor_with_keywords(
     # Credit gate
     settings = get_settings()
     _ensure_tailor_paid_access(current_user)
-    credits_needed = settings.credits_per_feature.get("TAILOR_TO_JD", 4)
+    credits_needed = 0 if settings.tailor_is_free else settings.credits_per_feature.get("TAILOR_TO_JD", 4)
     balance = CreditService.check_balance(db, current_user.id)
     if balance < credits_needed:
         raise HTTPException(
@@ -848,12 +848,13 @@ async def tailor_with_keywords(
 
         # Deduct credits
         try:
-            CreditService.deduct_credits(
-                db, current_user.id,
-                settings.credits_per_feature.get("TAILOR_TO_JD", 4),
-                "TAILOR_TO_JD",
-                description="Tailor to JD (keyword injection)"
-            )
+            if credits_needed:
+                CreditService.deduct_credits(
+                    db, current_user.id,
+                    credits_needed,
+                    "TAILOR_TO_JD",
+                    description="Tailor to JD (keyword injection)"
+                )
         except InsufficientCreditsError:
             pass
 

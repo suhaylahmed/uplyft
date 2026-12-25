@@ -537,8 +537,10 @@
 }
 
 @layer utilities {
+    /* Not `forwards`: a transform kept after the animation makes this element the
+       containing block for `position: fixed`, which pushes popups off-screen. */
     .page-transition {
-        animation: fadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        animation: fadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     }
 
     .nav-link-active::after {

@@ -1,10 +1,14 @@
 // src/config/pricing.js
 
+// Hackathon switch: Tailor to JD is free for every signed-in user.
+// To bring the paywall back, set this to false and TAILOR_IS_FREE=false on the backend.
+export const TAILOR_IS_FREE = true;
+
 export const CREDITS_PER_FEATURE = {
     AI_REVIEW: 4,
     ENHANCE_RESUME: 3,
     JOB_MATCHES: 2,
-    TAILOR_TO_JD: 4,
+    TAILOR_TO_JD: TAILOR_IS_FREE ? 0 : 4,
     RESUME_BUILDER: 2
 };
 
