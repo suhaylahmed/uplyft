@@ -5,7 +5,7 @@ import Toast from './Toast';
 import MarkdownRenderer from './MarkdownRenderer';
 import { parseResumePDF, parseResumeDOCX } from '../lib/parseResume';
 import { useAppStore, useResumeRatingFile, useEnhanceResumeFile } from '../store/useAppStore';
-import { API_BASE_URL, fetchWithRetry } from '../api/client';
+import { API_BASE_URL, fetchWithRetry, reportCreditCharge } from '../api/client';
 import { CATEGORIES, CATEGORY_TO_INDUSTRY_KEY } from '../config/categories';
 
 const TABS = [
@@ -42,6 +42,7 @@ const ResumeRating = () => {
     const [showResults, setShowResults] = useState(persistedShowResults);
     const [error, setError] = useState('');
     const [toast, setToast] = useState(null);
+    const [saveOriginal, setSaveOriginal] = useState(false);
     const resultsRef = useRef(null);
     const [revealedSections, setRevealedSections] = useState({});
 
@@ -261,9 +262,8 @@ const ResumeRating = () => {
             // Call backend API for resume rating
             const formData = new FormData();
             formData.append('resume_file', resumeFile);
-            if (roleHint) {
-                formData.append('role_hint', roleHint);
-            }
+            if (context.targetRole) formData.append('target_role', context.targetRole);
+            else if (roleHint) formData.append('role_hint', roleHint);
             if (context.targetIndustry) {
                 formData.append('target_industry', context.targetIndustry);
             }
@@ -272,10 +272,11 @@ const ResumeRating = () => {
             }
 
             const authToken = localStorage.getItem('authToken');
-            if (authToken) {
+            if (authToken && saveOriginal) {
                 formData.append('save_resume', 'true');
                 formData.append('resume_name', resumeFile.name);
             }
+
 
             const baseUrl = API_BASE_URL;
 
@@ -306,6 +307,9 @@ const ResumeRating = () => {
 
             const safeResults = {
                 overallScore: data.result?.overall_score ?? 0,
+                fingerprint: data.resume_fingerprint || '',
+                targetRole: context.targetRole || data.result?.market_trends?.inferred_role || '',
+                targetIndustry: context.targetIndustry || '',
                 grade: data.result?.grade || '',
                 verdict: data.result?.verdict || '',
                 atsScore: data.result?.ats_score ?? 0,
@@ -329,10 +333,7 @@ const ResumeRating = () => {
             setResumeRatingResults(safeResults);
             setResumeRatingShowResults(true);
 
-            // Trigger credit deduction animation (this endpoint uses fetchWithRetry, not axios client)
-            window.dispatchEvent(
-                new CustomEvent('credit-deduction', { detail: { cost: 4 } })
-            );
+            reportCreditCharge(response.headers.get('x-credits-charged'));
 
             // Track review count for dashboard
             try {
@@ -464,10 +465,11 @@ const ResumeRating = () => {
         if (resumeFile) {
             await setEnhanceResumeFile(resumeFile);
         }
-        // Pass missing keywords from the unified deterministic source
-        const missingKws = results?.keywordsAnalysis?.missing || [];
-        const role = results?.marketTrends?.inferred_role || results?.marketTrends?.inferredRole || '';
-        setEnhanceResumeRatingContext(missingKws, role);
+        setEnhanceResumeRatingContext({
+            fingerprint: results?.fingerprint,
+            role: results?.targetRole || results?.marketTrends?.inferred_role,
+            industry: results?.targetIndustry,
+        });
         navigate('/enhance-resume');
     };
 
@@ -496,71 +498,25 @@ const ResumeRating = () => {
     const renderOverviewTab = () => (
         <div className="space-y-6">
             {/* Overall Score */}
-            <div className={`bg-[var(--bg-secondary)] rounded-2xl border border-borderLight p-8 transition-all duration-700 ${revealedSections.overallScore ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-                <div className="flex flex-col md:flex-row items-center gap-8">
-                    <div className="relative">
-                        <svg className="transform -rotate-90 w-48 h-48">
-                            <circle cx="96" cy="96" r="90" stroke="#F0F0F0" strokeWidth="12" fill="none" />
-                            <circle
-                                cx="96"
-                                cy="96"
-                                r="90"
-                                stroke="url(#ratingGradient)"
-                                strokeWidth="12"
-                                fill="none"
-                                strokeDasharray={2 * Math.PI * 90}
-                                strokeDashoffset={2 * Math.PI * 90 - (results.overallScore / 100) * 2 * Math.PI * 90}
-                                strokeLinecap="round"
-                                className="transition-all duration-1000"
-                            />
-                            <defs>
-                                <linearGradient id="ratingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                                    <stop offset="0%" stopColor="#4a93db" />
-                                    <stop offset="100%" stopColor="#2563b8" />
-                                </linearGradient>
-                            </defs>
-                        </svg>
-                        <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="text-center">
-                                <div className={`text-5xl font-bold ${getScoreColor(results.overallScore)}`}>
-                                    {results.overallScore}%
-                                </div>
-                                <div className="text-sm text-muted">Overall Score</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="flex-1 text-center md:text-left">
-                        <h3 className="text-2xl font-bold text-primary mb-2">
-                            {getScoreLabel(results.overallScore)}
-                        </h3>
-                        <p className="text-secondary mb-4">
-                            Your resume is rated based on ATS compatibility, content quality,
-                            and alignment with current job market trends.
-                        </p>
-                        <div className="flex flex-wrap gap-2 justify-center md:justify-start">
-                            <span className={`px-3 py-1 rounded-full text-sm font-medium ${getScoreBg(results.overallScore)} text-white`}>
-                                {results.overallScore >= 80 ? 'Market Ready' : results.overallScore >= 60 ? 'Needs Polish' : 'Major Updates Needed'}
-                            </span>
-                            {results.marketTrends?.inferred_role && (
-                                <span className="px-3 py-1 rounded-full text-sm font-medium bg-[var(--bg-elevated)] text-[#2563b8] flex items-center gap-1.5">
-                                    <Briefcase className="w-3.5 h-3.5" />
-                                    {results.marketTrends.inferred_role}
-                                </span>
-                            )}
-                            {results.marketTrends?.experience_level && (
-                                <span className="px-3 py-1 rounded-full text-sm font-medium bg-[var(--bg-elevated)] text-[#2563b8] flex items-center gap-1.5">
-                                    <Layers className="w-3.5 h-3.5" />
-                                    {results.marketTrends.experience_level}
-                                </span>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-5 sm:p-7">
+                <h3 className="mb-1 text-2xl font-semibold text-primary">Resume review</h3>
+                <p className="text-sm text-secondary">{results.targetRole || results.marketTrends?.inferred_role || 'General review'} · Uplyft’s writing and document checks</p>
+                <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
+                    {results.suggestions?.slice(0, 3).map((item) => (
+                        <li key={item.action} className="py-3 text-sm">
+                            <strong className="text-primary">{item.action}</strong>
+                            {item.location && <p className="mt-1 text-secondary">{item.location}</p>}
+                        </li>
+                    ))}
+                </ul>
+                <p className="border-t border-[var(--border-subtle)] pt-3 text-sm text-secondary">Uplyft review score <strong className="text-primary">{results.overallScore}/100</strong></p>
+            </section>
 
             {/* Category Scores */}
             <div className={`grid md:grid-cols-2 ${results?.projectsEvaluation?.has_projects ? 'lg:grid-cols-3' : ''} gap-4 transition-all duration-700 ${revealedSections.categoryScores ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-                <ScoreCard title="ATS Compatibility" score={results.atsScore} icon={<Target className="w-5 h-5" />} description="How well your resume passes through Applicant Tracking Systems based on keyword presence" />
+                {results.keywordsAnalysis?.evidence?.length > 0
+                    ? <ScoreCard title="Role benchmark coverage" score={results.atsScore} icon={<Target className="w-5 h-5" />} description="Distinct benchmark terms supported by the resume" />
+                    : <p className="rounded-xl border border-[var(--border-subtle)] p-5 text-sm text-secondary">Role benchmark coverage is unavailable for this review.</p>}
                 <ScoreCard title="Content Quality" score={results.contentScore} icon={<FileText className="w-5 h-5" />} description="Strength of your experience descriptions and achievements" />
                 {results?.projectsEvaluation?.has_projects && (
                     <ScoreCard title="Projects Quality" score={results.projectsEvaluation.projects_score} icon={<Briefcase className="w-5 h-5" />} description="Technical quality and complexity of your listed projects" />
@@ -588,7 +544,7 @@ const ResumeRating = () => {
                         <div className="bg-[var(--bg-elevated)] border border-[var(--border-subtle)] rounded-xl px-5 py-4">
                             <p className="text-sm text-secondary flex items-center gap-2">
                                 <Info className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0" />
-                                Keyword analysis is not available for your role. ATS compatibility was evaluated using AI analysis instead.
+                                No role benchmark is available for this review.
                             </p>
                         </div>
                     ) : (
@@ -801,6 +757,26 @@ const ResumeRating = () => {
     };
 
     const renderKeywordsTab = () => {
+        const evidence = results?.keywordsAnalysis?.evidence;
+        if (evidence?.length) {
+            return (
+                <section className="rounded-xl border border-[var(--border-subtle)] p-5 sm:p-7">
+                    <h3 className="text-xl font-semibold text-primary">Role benchmark evidence</h3>
+                    <p className="mb-4 mt-1 text-sm text-secondary">{evidence[0].source}</p>
+                    <ul className="divide-y divide-[var(--border-subtle)]">
+                        {evidence.map((row) => (
+                            <li key={row.id} className="py-3 text-sm">
+                                <div className="flex items-baseline gap-2">
+                                    <strong>{row.keyword}</strong>
+                                    <span className="text-secondary">{row.priority} · {row.evidence ? 'Evidence found' : 'Gap'}</span>
+                                </div>
+                                {row.evidence && <p className="mt-1 text-secondary">{row.evidence}</p>}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            );
+        }
         const missingKeywords = results?.keywordsAnalysis?.missing || [];
         const inferredRole = results?.marketTrends?.inferred_role || '';
         const keywordPool = results?.keywordsAnalysis?.keyword_pool || '';
@@ -817,7 +793,7 @@ const ResumeRating = () => {
                         <div className="bg-[var(--bg-elevated)] border border-[var(--border-subtle)] rounded-xl px-5 py-4">
                             <p className="text-sm text-secondary flex items-center gap-2">
                                 <Info className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0" />
-                                Keyword analysis is not available for your role. ATS compatibility was evaluated using AI analysis instead.
+                                No role benchmark is available for this review.
                             </p>
                         </div>
                     </div>
@@ -892,7 +868,7 @@ const ResumeRating = () => {
                         {emergingCount > 0 && <span className="px-2 py-1 rounded-md bg-[#eef7fb] text-[#4a93db] font-medium">Emerging ({emergingCount})</span>}
                     </div>
                     <p className="text-sm text-muted mb-4">
-                        These keywords are missing from your resume. Adding them will directly improve your ATS score and match rate.
+                        These terms come from the selected role benchmark. Add a term only when your own work supports it.
                     </p>
 
                     <div className="flex flex-wrap gap-2">
@@ -1504,8 +1480,7 @@ const ResumeRating = () => {
                         Rate Your Resume
                     </h2>
                     <p className="text-secondary max-w-2xl mx-auto">
-                        Upload your resume and get a comprehensive rating based on current job market standards,
-                        ATS compatibility, and industry best practices.
+                        See how your resume supports your target role and which writing or formatting changes to review.
                     </p>
                 </div>
 
@@ -1566,6 +1541,10 @@ const ResumeRating = () => {
                         </div>
                     )}
 
+                    <label className="mt-4 flex items-center justify-center gap-2 text-sm text-secondary">
+                        <input type="checkbox" checked={saveOriginal} onChange={(event) => setSaveOriginal(event.target.checked)} />
+                        Save the original resume to my account
+                    </label>
                     <button
                         onClick={handleRateClick}
                         disabled={isAnalyzing || !resumeFile}

@@ -591,7 +591,7 @@ const JobsForYou = ({ initialResumeFile }) => {
             <div className="text-center mb-10">
                 <h2 className="text-3xl font-bold mb-3 text-[var(--text-primary)] flex items-center justify-center gap-3">
                     <Briefcase className="w-8 h-8 text-[var(--accent-primary)]" />
-                    Find Jobs Suitable for You
+                    Uplyft Job Search
                 </h2>
                 <p className="text-secondary max-w-2xl mx-auto">
                     Upload your resume to discover job opportunities that match your skills and experience.

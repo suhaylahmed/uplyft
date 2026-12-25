@@ -5,7 +5,7 @@ const planStyles = {
     max:     { label: 'Max',     bg: 'rgba(245,158,11,0.12)', color: '#d97706',  border: 'rgba(245,158,11,0.3)'  },
 };
 
-const WelcomeHero = ({ userName, plan = 'free', billingCycle }) => {
+const WelcomeHero = ({ userName, plan = 'free', billingCycle, showPlan = true }) => {
     const tier = planStyles[plan?.toLowerCase()] ?? planStyles.free;
     const cycleLabel = billingCycle === 'weekly' ? 'Weekly' : billingCycle === 'monthly' ? 'Monthly' : null;
 
@@ -16,7 +16,7 @@ const WelcomeHero = ({ userName, plan = 'free', billingCycle }) => {
                 <h1 className="text-3xl lg:text-4xl font-bold bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-deep)] bg-clip-text text-transparent">
                     {userName || 'User'}
                 </h1>
-                <div className="flex items-center gap-1.5">
+                {showPlan && <div className="flex items-center gap-1.5">
                     <span
                         className="text-[11px] font-semibold px-2 py-0.5 rounded-full border"
                         style={{ background: tier.bg, color: tier.color, borderColor: tier.border }}
@@ -31,7 +31,7 @@ const WelcomeHero = ({ userName, plan = 'free', billingCycle }) => {
                             {cycleLabel}
                         </span>
                     )}
-                </div>
+                </div>}
             </div>
         </div>
     );

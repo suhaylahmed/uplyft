@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Lock, Star } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import client from '../api/client';
-import { CREDITS_ALLOCATION, CREDITS_PER_FEATURE, PRICING_DATA, TAILOR_IS_FREE } from '../config/pricing';
+import { CREDITS_ALLOCATION, CREDITS_PER_FEATURE, PRICING_DATA } from '../config/pricing';
 import { refreshAuthState } from '../lib/authSession';
 import { useAppStore } from '../store/useAppStore';
 
@@ -350,7 +350,7 @@ const Pricing = ({ standalone = false }) => {
         { name: 'Enhance Resume', cost: CREDITS_PER_FEATURE.ENHANCE_RESUME },
         { name: 'Job Matches', cost: CREDITS_PER_FEATURE.JOB_MATCHES },
         { name: 'Resume Builder', cost: CREDITS_PER_FEATURE.RESUME_BUILDER },
-        { name: 'Tailor to JD', cost: CREDITS_PER_FEATURE.TAILOR_TO_JD, paidOnly: !TAILOR_IS_FREE },
+        { name: 'Tailor to JD', cost: CREDITS_PER_FEATURE.TAILOR_TO_JD, paidOnly: true },
     ];
 
     return (

@@ -201,6 +201,7 @@ class ApplyResponse(BaseModel):
 
 @router.post("/find-matching", response_model=FindJobsResponse)
 async def find_matching_jobs(
+    request: Request,
     resume: UploadFile = File(...),
     country: str = Form(default='US'),
     city: str = Form(default=''),
@@ -213,18 +214,18 @@ async def find_matching_jobs(
     current_user: Optional[models.User] = Depends(get_current_user)
 ):
     """
-    Find job listings that match the user's resume via JobSpy.
+    Find job listings that match the user's resume with Uplyft Job Search.
 
     Process:
     1. Parse the uploaded resume
     2. Use AI to analyze resume and extract profile
-    3. Scrape jobs from public job boards using JobSpy
+    3. Retrieve listings from public job boards
     4. Score and rank jobs against resume profile
     """
     try:
         # Credit gate
         settings = get_settings()
-        if current_user:
+        if current_user and not settings.free_access:
             credits_needed = settings.credits_per_feature["JOB_MATCHES"]
             balance = CreditService.check_balance(db, current_user.id)
             if balance < credits_needed:
@@ -345,7 +346,7 @@ async def find_matching_jobs(
             logger.warning("Failed to save job search results: %s", save_error)
 
         # Deduct credits after successful processing
-        if current_user:
+        if current_user and not settings.free_access:
             try:
                 CreditService.deduct_credits(
                     db, current_user.id,
@@ -353,6 +354,7 @@ async def find_matching_jobs(
                     "JOB_MATCHES",
                     description="Job Matching"
                 )
+                request.state.credits_charged = credits_needed
             except InsufficientCreditsError:
                 pass
 
@@ -426,7 +428,7 @@ async def find_matching_jobs_stream(
         sse_headers["Access-Control-Allow-Credentials"] = "true"
 
     # Credit gate (must happen before streaming starts)
-    if current_user:
+    if current_user and not settings.free_access:
         credits_needed = settings.credits_per_feature["JOB_MATCHES"]
         balance = CreditService.check_balance(db, current_user.id)
         if balance < credits_needed:
@@ -461,11 +463,11 @@ async def find_matching_jobs_stream(
         profile = await job_matcher.analyze_resume(resume_text)
     except Exception as e:
         async def _analyze_error():
-            yield f"data: {json.dumps({'type': 'error', 'message': f'Failed to analyze resume: {str(e)}'})}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'message': 'Could not read the resume. Try another PDF or DOCX file.'})}\n\n"
         return StreamingResponse(_analyze_error(), media_type="text/event-stream", headers=sse_headers)
 
     # Deduct credits before returning the streaming response
-    if current_user:
+    if current_user and not settings.free_access:
         try:
             CreditService.deduct_credits(
                 db,
@@ -474,6 +476,8 @@ async def find_matching_jobs_stream(
                 "JOB_MATCHES",
                 description="Job Matching (Stream)",
             )
+            sse_headers["X-Credits-Charged"] = str(credits_needed)
+            sse_headers["Access-Control-Expose-Headers"] = "X-Credits-Charged"
         except InsufficientCreditsError:
             async def _credit_error2():
                 yield f"data: {json.dumps({'type': 'error', 'message': 'Insufficient credits'})}\n\n"
@@ -572,7 +576,7 @@ async def find_matching_jobs_stream(
         except Exception as e:
             import traceback
             logger.error("Stream error: %s\n%s", str(e), traceback.format_exc())
-            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'message': 'Job search could not finish. Please try again.'})}\n\n"
 
     return StreamingResponse(
         event_generator(),

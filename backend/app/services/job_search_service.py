@@ -730,7 +730,7 @@ async def scrape_jobs(
                 for p in proxy_pool:
                     proxy_mgr.report_success(p)
                 duration_ms = (time.time() - start_time) * 1000
-                metrics.record_request("jobspy", duration_ms, success=True)
+                metrics.record_request("job_search", duration_ms, success=True)
                 logger.info("JobSpy found %d raw results on attempt %d", len(raw_rows), attempt + 1)
                 break
 
@@ -749,7 +749,7 @@ async def scrape_jobs(
         if last_exc:
             logger.error("All JobSpy attempts failed: %s", last_exc)
             duration_ms = (time.time() - start_time) * 1000
-            metrics.record_request("jobspy", duration_ms, success=False, error=str(last_exc))
+            metrics.record_request("job_search", duration_ms, success=False, error=str(last_exc))
 
     # ── LinkedIn Playwright Fallback ──────────────────────────────────────
     linkedin_rows = [

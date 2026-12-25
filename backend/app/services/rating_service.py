@@ -4,9 +4,12 @@ Resume rating service - ATS is deterministic, Content and Skills use LLM for sem
 
 import re
 import hashlib
+import json
 from typing import Dict, Any, List, Optional
 import copy
 
+from app.config import get_settings
+from app.services.resume_evidence import BENCHMARK_VERSION, benchmark_evidence
 from app.services.ats_scorer import DeterministicATSScorer, ScoringResult
 from app.services.ats_scorer import INDUSTRY_KEYWORDS, infer_industry_bucket, get_keyword_key_for_role
 from app.services.openai_client import OpenAIClient
@@ -60,9 +63,8 @@ USER_INDUSTRY_TO_BUCKET = {
 class RatingService:
     """Hybrid resume rating: ATS deterministic, Content+Skills via LLM (temperature=0, rubric-based)"""
 
-    # In-memory cache: sha256(resume_text)[:16] + ":" + score_type → int score
-    # Prevents non-determinism by returning the same LLM score for identical resume text
-    _score_cache: Dict[str, int] = {}
+    # Cache successful evaluations for the same resume and scoring context.
+    _score_cache: Dict[str, Any] = {}
 
     def __init__(self):
         self.scorer = DeterministicATSScorer()
@@ -70,7 +72,7 @@ class RatingService:
 
     async def analyze(
         self, resume_text: str, job_description: str = "", role_hint: str = "",
-        target_industry: str = "", target_experience: str = "",
+        target_industry: str = "", target_experience: str = "", target_role: str = "",
     ) -> ResumeRatingResult:
         """
         Analyze resume using deterministic algorithms - optimized for speed.
@@ -95,61 +97,14 @@ class RatingService:
                 hinted_role, resume_text, scoring_result
             ):
                 hinted_role = ""
-            job_role = hinted_role or self._extract_job_role(resume_text, scoring_result)
+            job_role = target_role.strip() or hinted_role or self._extract_job_role(resume_text, scoring_result)
             role_confidence = self._estimate_role_confidence(resume_text, job_role)
 
-            # Run market data and AI feedback in PARALLEL with timeouts
             import asyncio
 
-            async def fetch_market_with_timeout():
-                try:
-                    return await asyncio.wait_for(
-                        market_data_service.fetch_market_data(job_role), timeout=110.0
-                    )
-                except asyncio.TimeoutError:
-                    print("Market data fetch timed out after 110s, using fallback")
-                    cached = market_data_service.get_cached_market_data_for_role(job_role)
-                    if cached:
-                        cached_payload = dict(cached)
-                        freshness = str(cached_payload.get("data_freshness") or "").strip()
-                        cached_payload["source"] = "cache"
-                        cached_payload["data_freshness"] = (
-                            f"{freshness} | Latest live fetch timed out (70s), showing last verified market snapshot."
-                        ).strip(" |")
-                        return cached_payload
-                    return {
-                        "role": job_role,
-                        "role_confidence": role_confidence,
-                        "current_state": {},
-                        "future_outlook": {},
-                        "demand_projection": {},
-                        "pivot_recommendations": [],
-                        "certifications": [],
-                        "sources": [],
-                        "data_freshness": "Market data request timed out (110s). Check internet connectivity and API responsiveness.",
-                    }
-                except Exception as e:
-                    print(f"Market data fetch failed: {e}")
-                    cached = market_data_service.get_cached_market_data_for_role(job_role)
-                    if cached:
-                        cached_payload = dict(cached)
-                        freshness = str(cached_payload.get("data_freshness") or "").strip()
-                        cached_payload["source"] = "cache"
-                        cached_payload["data_freshness"] = (
-                            f"{freshness} | Latest live fetch failed, showing last verified market snapshot."
-                        ).strip(" |")
-                        return cached_payload
-                    return {
-                        "role": job_role,
-                        "role_confidence": role_confidence,
-                        "current_state": {},
-                        "future_outlook": {},
-                        "demand_projection": {},
-                        "pivot_recommendations": [],
-                        "certifications": [],
-                        "sources": [],
-                        "data_freshness": f"Market data request failed: {e}",
-                    }
+            market_data = dict(market_data_service.get_cached_market_data_for_role(job_role) or {})
+            if not market_data:
+                market_data["data_freshness"] = "No saved market snapshot for this role."
 
             # Build user context dict for prompt enrichment
             _user_context = {
@@ -174,23 +129,7 @@ class RatingService:
                     print(f"AI Feedback failed: {e}")
                     return self._get_fallback_feedback(job_role)
 
-            # Run both operations concurrently
-            market_data, qualitative_feedback = await asyncio.gather(
-                fetch_market_with_timeout(),
-                fetch_ai_with_timeout(),
-                return_exceptions=True,
-            )
-
-            # Handle exceptions
-            if isinstance(market_data, Exception):
-                print(f"Market data exception: {market_data}")
-                market_data = {}
-            if isinstance(qualitative_feedback, Exception):
-                print(f"AI feedback exception: {qualitative_feedback}")
-                qualitative_feedback = self._get_fallback_feedback(job_role)
-
-            if not isinstance(market_data, dict):
-                market_data = {}
+            qualitative_feedback = await fetch_ai_with_timeout()
             market_data.setdefault("role", job_role)
             market_confidence = self._extract_numeric_percentage(
                 market_data.get("role_confidence", 0)
@@ -310,36 +249,11 @@ class RatingService:
             projects_list, resume_text
         )
 
-        # Factor projects into content score
-        # If no projects: deduct 10 points from content score
-        # If projects exist: blend projects_score into content_score (15% weight)
-        if not projects_evaluation.has_projects or not projects_evaluation.projects:
-            content_score = max(0, content_score - 10)
+        # The content rubric already considers projects. Keep project advice separate.
+        if keywords_analysis.evidence:
+            overall_score = int(ats_score * 0.40 + content_score * 0.30 + skills_score * 0.30)
         else:
-            projects_component = int(projects_evaluation.projects_score * 0.15)
-            original_component = int(content_score * 0.85)
-            content_score = min(100, max(0, original_component + projects_component))
-
-        # Add project-missing skills to keywords_analysis
-        for proj in projects_evaluation.projects:
-            for skill in proj.missing_skills:
-                existing = {m.keyword.lower() for m in keywords_analysis.missing}
-                formatted = self._format_keyword_display(skill)
-                if formatted and formatted.lower() not in existing:
-                    keywords_analysis.missing.append(
-                        MissingKeywordDetail(
-                            keyword=formatted,
-                            priority="Medium",
-                            frequency=f"Required by project: {proj.name[:50]}",
-                        )
-                    )
-
-        # Calculate overall score (weighted average — no additional gates)
-        overall_score = int(
-            ats_score * 0.40
-            + content_score * 0.30
-            + skills_score * 0.30
-        )
+            overall_score = int((content_score + skills_score) / 2)
 
         # Determine grade
         grade = self._get_grade(overall_score)
@@ -1024,44 +938,21 @@ class RatingService:
             for keyword in present_unique
         ]
 
-        # Always use deterministic benchmark so the same resume produces the
-        # same missing-keywords list every time.  Market data is still returned
-        # for display purposes but is NOT used for scoring.
         keyword_key = get_keyword_key_for_role(inferred_role, target_industry)
+        source = f"Uplyft role benchmark · {inferred_role} · {BENCHMARK_VERSION}"
         benchmark = self._deterministic_role_keyword_benchmark(
-            inferred_role=inferred_role,
-            resume_text=resume_text,
-            target_industry=target_industry,
-        )
-        missing_list: List[MissingKeywordDetail] = []
-        for keyword, priority, frequency in benchmark:
-            key = keyword.lower()
-            # Mark as present if extracted OR found in resume text directly
-            if key in seen_present or self._keyword_in_text(key, resume_lower):
-                continue
-            missing_list.append(
-                MissingKeywordDetail(
-                    keyword=self._format_keyword_display(keyword),
-                    priority=priority,
-                    frequency=frequency,
-                )
+            inferred_role=inferred_role, resume_text=resume_text, target_industry=target_industry,
+        ) if keyword_key != "default" else []
+        evidence = benchmark_evidence(resume_text, benchmark, source)
+        missing = [
+            MissingKeywordDetail(
+                keyword=row.keyword, priority=row.priority, frequency="Uplyft role benchmark",
             )
-
-        if not missing_list:
-            missing_list = [
-                MissingKeywordDetail(
-                    keyword=self._format_keyword_display(kw),
-                    priority="High" if scoring.keyword_score < 50 else "Medium",
-                    frequency="Parsed resume-vs-target keyword gap",
-                )
-                for kw in (scoring.missing_keywords or [])
-                if self._is_role_relevant_keyword(kw, inferred_role, resume_text)
-            ]
-
+            for row in evidence if not row.evidence
+        ]
         return KeywordsAnalysis(
-            present=keywords_present,
-            missing=missing_list[:80],
-            keyword_pool=keyword_key,
+            present=keywords_present, missing=missing, keyword_pool=keyword_key,
+            evidence=evidence, benchmark_version=BENCHMARK_VERSION,
         )
 
     def _extract_resume_keywords_from_text(self, resume_text: str) -> List[str]:
@@ -2252,10 +2143,17 @@ class RatingService:
     # LLM-based scoring helpers (Content Quality + Skills)
     # ─────────────────────────────────────────────────────────────────────────
 
-    def _get_score_cache_key(self, resume_text: str, score_type: str) -> str:
-        """Return a stable cache key for a resume + score type."""
-        h = hashlib.sha256((resume_text or "").encode("utf-8", errors="replace")).hexdigest()[:20]
-        return f"{score_type}:{h}"
+    def _get_score_cache_key(self, resume_text: str, score_type: str, role: str = "", context=None) -> str:
+        scoring_input = json.dumps(
+            [BENCHMARK_VERSION, get_settings().openai_model, score_type, role, context or {}, resume_text],
+            sort_keys=True,
+        )
+        return hashlib.sha256(scoring_input.encode("utf-8")).hexdigest()
+
+    def _cache_successful_score(self, cache_key: str, value) -> None:
+        if len(self._score_cache) >= 256:
+            self._score_cache.pop(next(iter(self._score_cache)))
+        self._score_cache[cache_key] = value
 
     async def _compute_llm_content_score(
         self,
@@ -2273,7 +2171,7 @@ class RatingService:
         """
         import asyncio
 
-        cache_key = self._get_score_cache_key(resume_text, "content")
+        cache_key = self._get_score_cache_key(resume_text, "content", inferred_role, user_context)
         if cache_key in RatingService._score_cache:
             cached = RatingService._score_cache[cache_key]
             if isinstance(cached, dict):
@@ -2329,7 +2227,7 @@ class RatingService:
             if total is not None:
                 llm_score = max(0, min(100, int(total)))
                 out = {"score": llm_score, **content_detail}
-                RatingService._score_cache[cache_key] = out
+                self._cache_successful_score(cache_key, out)
                 return out
 
         except Exception as e:
@@ -2343,7 +2241,6 @@ class RatingService:
             grammar_errors=grammar_errors,
         )
         out = {"score": deterministic}
-        RatingService._score_cache[cache_key] = out
         return out
 
     async def _compute_llm_skills_score(
@@ -2360,7 +2257,7 @@ class RatingService:
         """
         import asyncio
 
-        cache_key = self._get_score_cache_key(resume_text, "skills")
+        cache_key = self._get_score_cache_key(resume_text, "skills", inferred_role, user_context)
         if cache_key in RatingService._score_cache:
             return RatingService._score_cache[cache_key]
 
@@ -2395,7 +2292,7 @@ class RatingService:
                         )
             if total is not None:
                 llm_score = max(0, min(100, int(total)))
-                RatingService._score_cache[cache_key] = llm_score
+                self._cache_successful_score(cache_key, llm_score)
                 return llm_score
 
         except Exception as e:
@@ -2407,7 +2304,6 @@ class RatingService:
             keywords_analysis=keywords_analysis,
             inferred_role=inferred_role,
         )
-        RatingService._score_cache[cache_key] = deterministic
         return deterministic
 
     async def _compute_ats_compatibility_score(
@@ -2417,47 +2313,9 @@ class RatingService:
         inferred_role: str,
         user_context: Dict[str, Any] = None,
     ) -> int:
-        """
-        ATS compatibility score. Uses deterministic keyword matching when role
-        is in our keyword database; falls back to LLM evaluation when it's not
-        (keyword_pool == 'default').
-        """
-        keyword_pool = keywords_analysis.keyword_pool or ""
-        if keyword_pool == "default":
-            return await self._compute_llm_ats_score(resume_text, inferred_role, user_context)
-
-        present_count = len(keywords_analysis.present or [])
-        missing_items = keywords_analysis.missing or []
-        missing_count = len(missing_items)
-        total = present_count + missing_count
-
-        if total <= 0:
-            return 15
-
-        # Base score = keyword coverage ratio
-        base_score = (present_count / total) * 100
-
-        # Priority-weighted penalty: penalise harder for missing High-priority keywords
-        high_missing = sum(1 for m in missing_items if (m.priority or "").lower() == "high")
-        medium_missing = sum(1 for m in missing_items if (m.priority or "").lower() == "medium")
-
-        if total > 0:
-            high_missing_ratio = high_missing / total
-            if high_missing_ratio >= 0.30:
-                base_score -= 5
-            elif high_missing_ratio >= 0.15:
-                base_score -= 2
-
-        # Breadth bonus for having many keywords present
-        if present_count >= 30:
-            base_score += 5
-        elif present_count >= 15:
-            base_score += 3
-        elif present_count >= 8:
-            base_score += 1
-
-        score = int(round(base_score))
-        return max(0, min(100, score))
+        """Calculate coverage against the selected benchmark's distinct terms."""
+        rows = keywords_analysis.evidence
+        return round(100 * sum(bool(row.evidence) for row in rows) / len(rows)) if rows else 0
 
     async def _compute_llm_ats_score(
         self,

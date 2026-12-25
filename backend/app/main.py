@@ -223,7 +223,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", "X-Credits-Charged"],
     max_age=600,  # Cache preflight response for 10 minutes
 )
 
@@ -253,6 +253,8 @@ async def request_id_middleware(request: Request, call_next):
     # after call_next() wraps the generator and breaks real-time flushing.
     if "text/event-stream" not in response.headers.get("content-type", ""):
         response.headers["X-Request-ID"] = request_id
+        if getattr(request.state, "credits_charged", 0):
+            response.headers["X-Credits-Charged"] = str(request.state.credits_charged)
     return response
 
 
@@ -387,13 +389,21 @@ async def root():
     return {"message": "Resume Job Match API", "docs": "/docs", "health": "/health"}
 
 
+@app.get("/api/access")
+def get_access_settings():
+    return {"free_access": get_settings().free_access}
+
+
 @app.get("/scraper/health")
 async def scraper_health():
     """Scraper infrastructure health — browser pool, proxies, cache, queue, metrics."""
     result = {"ok": True}
     try:
         from app.services.scraper_metrics import ScraperMetrics
-        result["metrics"] = ScraperMetrics().get_health()
+        metrics = ScraperMetrics().get_health()
+        for site in metrics.get("sites", {}).values():
+            site.pop("last_error", None)
+        result["metrics"] = metrics
     except Exception:
         pass
     try:

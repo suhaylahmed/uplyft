@@ -12,6 +12,7 @@ import CreditBadge from './CreditBadge';
  * Shows Dashboard and Tailor Resume links
  */
 const Navbar = () => {
+    const freeAccess = useAppStore((state) => state.freeAccess);
     const auth = useAppStore((state) => state.auth);
     const userEmail = auth.email || localStorage.getItem('userEmail') || 'User';
     const userName = auth.name || localStorage.getItem('userName') || userEmail;
@@ -122,15 +123,15 @@ const Navbar = () => {
 
                     {/* Right side: Upgrade + Profile */}
                     <div className="ml-auto flex-shrink-0 flex items-center gap-1.5">
-                        <NavLink
+                        {!freeAccess && <NavLink
                             to="/pricing"
                             className="nav-plans-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200 whitespace-nowrap border"
                         >
                             <TrendingUp className="h-3.5 w-3.5" />
                             <span>Upgrade</span>
-                        </NavLink>
+                        </NavLink>}
                         <div className="flex items-center gap-1.5 px-1.5 py-1 rounded-full border" style={{ borderColor: 'rgba(104,176,234,0.2)', backgroundColor: 'rgba(255,255,255,0.5)' }}>
-                            <CreditBadge />
+                            {!freeAccess && <CreditBadge />}
                             {userPicture ? (
                                 <img
                                     src={userPicture}
@@ -164,7 +165,7 @@ const Navbar = () => {
                 <div className="md:hidden flex items-center justify-between h-12">
                     <Logo />
                     <div className="flex items-center gap-2">
-                        <CreditBadge />
+                        {!freeAccess && <CreditBadge />}
                         {userPicture ? (
                             <img
                                 src={userPicture}
@@ -196,7 +197,7 @@ const Navbar = () => {
         </nav>
 
         {/* Floating Upgrade button — mobile only */}
-        <NavLink
+        {!freeAccess && <NavLink
             to="/pricing"
             className="md:hidden fixed z-40"
             style={{ top: '60px', right: '12px' }}
@@ -218,7 +219,7 @@ const Navbar = () => {
                 <TrendingUp style={{ width: '12px', height: '12px', flexShrink: 0 }} />
                 <span>Upgrade</span>
             </div>
-        </NavLink>
+        </NavLink>}
 
         {/* Fixed bottom nav — mobile only */}
         <nav

@@ -10,7 +10,7 @@ All recommendations are served from cached DB data - no live scraping during req
 import logging
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/tailor-resume", tags=["tailor-resume"])
 
 
 def _ensure_tailor_paid_access(user: models.User) -> None:
-    if get_settings().tailor_is_free or EntitlementService.has_paid_access(user):
+    if get_settings().free_access or EntitlementService.has_paid_access(user):
         return
 
     if user.plan_expires_at:
@@ -169,6 +169,7 @@ class StatsResponse(BaseModel):
     },
 )
 async def get_recommendations(
+    http_request: Request,
     request: RecommendationsRequest,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(require_user),
@@ -181,9 +182,8 @@ async def get_recommendations(
     # Credit gate
     settings = get_settings()
     _ensure_tailor_paid_access(current_user)
-    credits_needed = 0 if settings.tailor_is_free else settings.credits_per_feature["TAILOR_TO_JD"]
-    balance = CreditService.check_balance(db, current_user.id)
-    if balance < credits_needed:
+    credits_needed = 0 if settings.free_access else settings.credits_per_feature["TAILOR_TO_JD"]
+    if credits_needed and (balance := CreditService.check_balance(db, current_user.id)) < credits_needed:
         raise HTTPException(
             status_code=402,
             detail={
@@ -218,6 +218,7 @@ async def get_recommendations(
         try:
             if credits_needed:
                 CreditService.deduct_credits(db, current_user.id, credits_needed, "TAILOR_TO_JD", description="Tailor to JD")
+                http_request.state.credits_charged = credits_needed
         except InsufficientCreditsError:
             pass
 

@@ -153,12 +153,32 @@ class GapAnalysis(BaseModel):
         return out
 
 
+class KeywordEvidence(BaseModel):
+    id: str
+    keyword: str
+    source: str
+    priority: str
+    evidence: Optional[str] = None
+
+
+class ResumeEdit(BaseModel):
+    id: str
+    line_index: Optional[int] = None
+    before: str = ""
+    after: str
+    evidence: str
+    source: str
+    keyword_ids: List[str] = Field(default_factory=list)
+
+
 class MatchResult(BaseModel):
     """Complete match analysis result"""
 
     match_score: int = Field(
         ge=0, le=100, description="Overall match percentage (0-100)"
     )
+    requirements: List[KeywordEvidence] = Field(default_factory=list)
+    original_resume: str = ""
     matched_skills: List[str] = Field(
         default_factory=list,
         description="Skills from resume that match job requirements",
@@ -321,6 +341,8 @@ class ProjectsEvaluation(BaseModel):
 class KeywordsAnalysis(BaseModel):
     """Keywords analysis for resume rating"""
 
+    evidence: List[KeywordEvidence] = Field(default_factory=list)
+    benchmark_version: str = ""
     present: List[KeywordDetail] = Field(
         default_factory=list, description="Keywords present in resume with details"
     )
@@ -673,6 +695,7 @@ class AnalyzeResponse(BaseModel):
 
 
 class ResumeRatingResponse(BaseModel):
+    resume_fingerprint: str = ""
     """Response model for successful resume rating"""
 
     success: bool = Field(default=True, description="Indicates successful processing")
@@ -685,6 +708,9 @@ class ResumeRatingResponse(BaseModel):
 class ResumeEnhancementResult(BaseModel):
     """Complete resume enhancement result"""
 
+    original_resume: str = ""
+    edits: List[ResumeEdit] = Field(default_factory=list)
+    review_notice: str = ""
     enhanced_resume: str = Field(description="The enhanced resume content")
     improvements: List[Any] = Field(
         default_factory=list,
@@ -1099,7 +1125,10 @@ class ProjectEnhancement(BaseModel):
 
 class TailorWithKeywordsResult(BaseModel):
     """Result of Phase 2 keyword injection."""
-    tailored_resume: str = Field(description="Complete resume with keywords injected")
+    original_resume: str = ""
+    edits: List[ResumeEdit] = Field(default_factory=list)
+    requirements: List[KeywordEvidence] = Field(default_factory=list)
+    tailored_resume: str = Field(description="Resume with the proposed edits applied")
     keywords_added: List[KeywordAddedDetail] = Field(default_factory=list)
     keywords_skipped: List[Dict[str, str]] = Field(
         default_factory=list,

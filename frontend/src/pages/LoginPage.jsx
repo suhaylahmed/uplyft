@@ -139,22 +139,13 @@ const LoginPage = () => {
                         </div>
                     </div>
 
-                    {/* Info */}
-                    <div className="text-center text-sm text-secondary">
-                        <p>By signing in, you agree to our</p>
-                        <p className="mt-1">
-                            <a href="#" className="text-[var(--accent-primary)] hover:underline">Terms of Service</a>
-                            {' '}and{' '}
-                            <a href="#" className="text-[var(--accent-primary)] hover:underline">Privacy Policy</a>
-                        </p>
-                    </div>
                 </div>
 
                 {/* Footer */}
                 <div className="mt-8 text-center">
                     <p className="text-secondary text-sm">
                         Need help?{' '}
-                        <a href="#" className="text-[var(--accent-primary)] hover:underline font-medium">
+                        <a href="/contact" className="text-[var(--accent-primary)] hover:underline font-medium">
                             Contact Support
                         </a>
                     </p>

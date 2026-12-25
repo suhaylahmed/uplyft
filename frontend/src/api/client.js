@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { TAILOR_IS_FREE } from '../config/pricing';
 
 /**
  * Single source of truth for API base URL
@@ -117,54 +116,17 @@ client.interceptors.request.use(
     }
 );
 
-// Credit-consuming endpoints matched via axios interceptor.
-// Only endpoints called through the axios `client` are caught here.
-// Endpoints using raw fetchWithRetry dispatch events manually in their components.
-const CREDIT_COST_ROUTES = [
-    { path: '/enhance/field', cost: 3 },        // Enhance Field (axios)
-    { path: '/jobs/find-matching', cost: 2 },   // Job Matches (axios)
-];
+export function reportCreditCharge(value) {
+    const cost = Number(value);
+    if (Number.isInteger(cost) && cost > 0) {
+        window.dispatchEvent(new CustomEvent('credit-deduction', { detail: { cost } }));
+    }
+}
 
-// Paths that should NEVER trigger credit deduction (even if they match a prefix)
-const CREDIT_EXEMPT_PATHS = [
-    '/analyze/save-tailored',
-    '/resume-builder/resume',
-    '/resume-builder/state',
-    '/resume-builder/templates',
-];
-
-/**
- * Response interceptor — retries 502/503/504 automatically, normalizes errors.
- * Also triggers credit deduction animation on successful credit-consuming calls.
- */
+// Report only credits the server confirms it deducted.
 client.interceptors.response.use(
     (response) => {
-        const url = response.config?.url || '';
-        const method = (response.config?.method || '').toLowerCase();
-
-        // Only POST/PUT requests consume credits
-        if (method !== 'post' && method !== 'put') return response;
-
-        // Skip exempt paths
-        if (CREDIT_EXEMPT_PATHS.some(exempt => url.includes(exempt))) return response;
-
-        // Check explicit routes first
-        for (const route of CREDIT_COST_ROUTES) {
-            if (url.includes(route.path)) {
-                window.dispatchEvent(
-                    new CustomEvent('credit-deduction', { detail: { cost: route.cost } })
-                );
-                return response;
-            }
-        }
-
-        // Match the main /analyze endpoint (exact — not sub-paths like /analyze/save-tailored)
-        if (!TAILOR_IS_FREE && (url === '/analyze' || url.endsWith('/analyze'))) {
-            window.dispatchEvent(
-                new CustomEvent('credit-deduction', { detail: { cost: 4 } })
-            );
-        }
-
+        reportCreditCharge(response.headers['x-credits-charged']);
         return response;
     },
     async (error) => {

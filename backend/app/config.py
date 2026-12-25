@@ -76,10 +76,8 @@ class Settings(BaseSettings):
         "RESUME_BUILDER": 2,
     }
 
-    # Hackathon switch: Tailor to JD is open to every signed-in user at no credit
-    # cost. Set TAILOR_IS_FREE=false (and the flag in frontend/src/config/pricing.js)
-    # to bring the paywall back.
-    tailor_is_free: bool = True
+    # Set FREE_ACCESS=false to restore paid access and pricing.
+    free_access: bool = True
 
     # Supabase Storage
     supabase_url: Optional[str] = None

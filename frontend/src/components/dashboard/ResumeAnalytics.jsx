@@ -6,7 +6,7 @@ import {
 } from 'recharts';
 
 const CATEGORIES = [
-    { key: 'ats', label: 'ATS Compatibility', color: '#4a93db' },
+    { key: 'ats', label: 'Role coverage', color: '#4a93db' },
     { key: 'content', label: 'Content Quality', color: '#6366f1' },
     { key: 'skills', label: 'Skills Presentation', color: '#f59e0b' },
     { key: 'impact', label: 'Impact & Metrics', color: '#1a9e60' },
@@ -62,10 +62,8 @@ const ResumeAnalytics = ({ ratingResults: propResults, ratingHistory: propHistor
         ats: ratingResults.atsScore ?? 0,
         content: ratingResults.contentScore ?? 0,
         skills: ratingResults.skillsScore ?? 0,
-        impact: ratingResults.categoryRatings?.impact
-            ?? Math.round(((ratingResults.overallScore ?? 0) + (ratingResults.atsScore ?? 0)) / 2),
-        formatting: ratingResults.categoryRatings?.formatting
-            ?? (ratingResults.contentScore ?? 0),
+        impact: ratingResults.categoryRatings?.impact ?? null,
+        formatting: ratingResults.categoryRatings?.formatting ?? null,
         overall: ratingResults.overallScore ?? 0,
     } : null;
 
@@ -149,11 +147,11 @@ const ResumeAnalytics = ({ ratingResults: propResults, ratingHistory: propHistor
                                 <div className="flex-1 bg-[#f1f5f9] rounded-md h-2 overflow-hidden">
                                     <div
                                         className="h-full rounded-md transition-all duration-700"
-                                        style={{ width: `${scores[cat.key]}%`, backgroundColor: cat.color }}
+                                        style={{ width: `${scores[cat.key] ?? 0}%`, backgroundColor: cat.color }}
                                     />
                                 </div>
                                 <span className="text-[10px] font-semibold text-[#1e293b] w-7 text-right">
-                                    {scores[cat.key]}
+                                    {scores[cat.key] ?? "—"}
                                 </span>
                             </div>
                         ))}

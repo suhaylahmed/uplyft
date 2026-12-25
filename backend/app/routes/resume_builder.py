@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, Dict, Any
 
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -240,6 +240,7 @@ async def list_templates():
 
 @router.post("/render/preview")
 async def render_preview(
+    http_request: Request,
     request: RenderRequest,
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db),
@@ -247,9 +248,8 @@ async def render_preview(
     """Render resume as HTML for live preview (authentication required)"""
     # Credit gate
     settings = get_settings()
-    credits_needed = settings.credits_per_feature["RESUME_BUILDER"]
-    balance = CreditService.check_balance(db, current_user.id)
-    if balance < credits_needed:
+    credits_needed = 0 if settings.free_access else settings.credits_per_feature["RESUME_BUILDER"]
+    if credits_needed and (balance := CreditService.check_balance(db, current_user.id)) < credits_needed:
         raise HTTPException(
             status_code=402,
             detail={
@@ -265,7 +265,9 @@ async def render_preview(
 
         # Deduct credits after successful render
         try:
-            CreditService.deduct_credits(db, current_user.id, settings.credits_per_feature["RESUME_BUILDER"], "RESUME_BUILDER", description="Resume Preview Render")
+            if credits_needed:
+                CreditService.deduct_credits(db, current_user.id, credits_needed, "RESUME_BUILDER", description="Resume Preview Render")
+                http_request.state.credits_charged = credits_needed
         except InsufficientCreditsError:
             pass
 
@@ -279,6 +281,7 @@ async def render_preview(
 
 @router.post("/render/pdf")
 async def render_pdf(
+    http_request: Request,
     request: RenderRequest,
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db),
@@ -290,9 +293,8 @@ async def render_pdf(
     """
     # Credit gate
     settings = get_settings()
-    credits_needed = settings.credits_per_feature["RESUME_BUILDER"]
-    balance = CreditService.check_balance(db, current_user.id)
-    if balance < credits_needed:
+    credits_needed = 0 if settings.free_access else settings.credits_per_feature["RESUME_BUILDER"]
+    if credits_needed and (balance := CreditService.check_balance(db, current_user.id)) < credits_needed:
         raise HTTPException(
             status_code=402,
             detail={
@@ -308,7 +310,9 @@ async def render_pdf(
 
         # Deduct credits after successful render
         try:
-            CreditService.deduct_credits(db, current_user.id, settings.credits_per_feature["RESUME_BUILDER"], "RESUME_BUILDER", description="Resume PDF Render")
+            if credits_needed:
+                CreditService.deduct_credits(db, current_user.id, credits_needed, "RESUME_BUILDER", description="Resume PDF Render")
+                http_request.state.credits_charged = credits_needed
         except InsufficientCreditsError:
             pass
 

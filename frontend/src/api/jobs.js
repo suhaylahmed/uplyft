@@ -3,9 +3,9 @@
  * Provides functions to interact with the jobs API endpoints
  */
 
-import client, { API_BASE_URL } from './client';
+import client, { API_BASE_URL, reportCreditCharge } from './client';
 
-const STREAM_TIMEOUT_MS = 300000; // 5 min — JobSpy scraping can take a while with descriptions
+const STREAM_TIMEOUT_MS = 300000;
 
 const parseSseEvent = (rawEvent) => {
     const payload = rawEvent
@@ -187,6 +187,8 @@ export const findMatchingJobsStream = async (
             const errorText = await response.text();
             throw new Error(errorText || `HTTP ${response.status}`);
         }
+
+        reportCreditCharge(response.headers.get('x-credits-charged'));
 
         if (!response.body) {
             throw new Error('Streaming response body is unavailable.');

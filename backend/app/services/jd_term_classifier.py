@@ -572,6 +572,11 @@ def classify_and_filter_jd_terms(
     return result
 
 
+def job_skill_vocabulary() -> frozenset[str]:
+    """Known skills and tools that can be found directly in a job posting."""
+    return frozenset(_HARD_SKILLS_AND_TOOLS)
+
+
 def get_ats_relevant_terms(
     jd_text: str,
     extracted_terms: List[str],

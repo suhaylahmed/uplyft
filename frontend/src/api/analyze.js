@@ -64,6 +64,18 @@ export const downloadResumePDF = async (resumeText) => {
     }
 };
 
+export async function saveResumePdf(resumeText, filename = 'uplyft-resume.pdf') {
+    const blob = await downloadResumePDF(resumeText);
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /**
  * Download cover letter as PDF
  *
@@ -171,44 +183,19 @@ export const saveTailoredResume = async (resumeId, tailoredContent, jobTitle, co
     }
 };
 
-/**
- * Phase 2: Tailor resume with user-selected keywords
- *
- * @param {File} resumeFile - The resume file
- * @param {string} jobDescription - Full JD text
- * @param {string[]} selectedKeywords - Keywords user selected
- * @param {string} enhancementMode - 'keywords_grammar' or 'full'
- * @param {string[]} matchedSkills - Skills from Phase 1
- * @param {number} matchScore - Score from Phase 1
- * @returns {Promise<{data: TailorWithKeywordsResponse}>}
- */
-export const tailorWithKeywords = async (
-    resumeFile,
-    jobDescription,
-    selectedKeywords,
-    enhancementMode = 'keywords_grammar',
-    matchedSkills = [],
-    matchScore = 0
-) => {
+/** Propose edits for posting requirements the candidate selected. */
+export const tailorWithKeywords = async (resumeFile, jobDescription, selectedKeywords, examples = {}) => {
     const formData = new FormData();
     formData.append('resume_file', resumeFile);
     formData.append('job_description', jobDescription);
     formData.append('selected_keywords', JSON.stringify(selectedKeywords));
-    formData.append('enhancement_mode', enhancementMode);
-    formData.append('matched_skills', JSON.stringify(matchedSkills));
-    formData.append('match_score', matchScore.toString());
-
-    try {
-        const response = await client.post('/analyze/tailor-with-keywords', formData);
-        return { data: response.data };
-    } catch (error) {
-        console.error('Tailor with keywords failed:', error);
-        throw error;
-    }
+    formData.append('keyword_evidence', JSON.stringify(examples));
+    const response = await client.post('/analyze/tailor-with-keywords', formData);
+    return { data: response.data };
 };
 
 /**
- * Let AI decide which keywords user likely possesses
+ * Find keywords with evidence in the current resume
  *
  * @param {File} resumeFile - The resume file
  * @param {string[]} missingKeywords - Keywords to evaluate

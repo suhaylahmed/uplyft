@@ -7,6 +7,8 @@ Security improvements:
 """
 
 import asyncio
+import hashlib
+import json
 import logging
 import re
 from typing import Optional
@@ -27,10 +29,13 @@ from app.schemas.models import (
     TailorWithKeywordsResponse,
     TailorWithKeywordsResult,
     KeywordAddedDetail,
-    ProjectEnhancement,
     AutoSelectKeywordsResponse,
 )
 from app.services.skill_validator import categorize_keywords
+from app.services.resume_evidence import (
+    apply_edits, canonical_skill, find_skill_evidence, job_requirements, keyword_edits,
+    requirement_score,
+)
 from app.services.resume_parser import ResumeParser
 from app.services.job_scraper import JobScraper
 from app.services.matcher import MatcherService
@@ -56,7 +61,7 @@ router = APIRouter()
 
 
 def _ensure_tailor_paid_access(user: models.User) -> None:
-    if get_settings().tailor_is_free or EntitlementService.has_paid_access(user):
+    if get_settings().free_access or EntitlementService.has_paid_access(user):
         return
 
     if user.plan_expires_at:
@@ -92,7 +97,7 @@ async def analyze_resume_job(
 
     # Credit gate (this endpoint is step 1 of Tailor to JD)
     settings = get_settings()
-    if current_user and not settings.tailor_is_free:
+    if current_user and not settings.free_access:
         credits_needed = settings.credits_per_feature["AI_REVIEW"]
         balance = CreditService.check_balance(db, current_user.id)
         if balance < credits_needed:
@@ -141,12 +146,6 @@ async def analyze_resume_job(
         file_content = await resume_file.read()
         resume_text = resume_parser.parse(file_content, resume_file.filename)
 
-        print(f"\n{'=' * 60}")
-        print("PARSED RESUME CONTENT")
-        print(f"{'=' * 60}")
-        print(resume_text[:1500] + "..." if len(resume_text) > 1500 else resume_text)
-        print(f"{'=' * 60}\n")
-
         # Get job description
         job_title = None
         company = None
@@ -164,7 +163,23 @@ async def analyze_resume_job(
 
         # Perform matching analysis
         matcher = MatcherService()
-        result = await matcher.analyze(resume_text, job_description)
+        try:
+            result = await asyncio.wait_for(matcher.analyze(resume_text, job_description), timeout=24)
+        except Exception as error:
+            logger.warning("Optional job analysis unavailable: %s", type(error).__name__)
+            result = MatchResult(match_score=0, gap_analysis=GapAnalysis())
+        requirements = job_requirements(job_description, resume_text)
+        result.requirements = requirements
+        result.original_resume = resume_text
+        result.match_score = requirement_score(requirements)
+        result.matched_skills = [term.keyword for term in requirements if term.evidence]
+        result.missing_skills = [term.keyword for term in requirements if not term.evidence]
+        result.ats_keywords = [term.keyword for term in requirements]
+        missing_ids = {term.id for term in requirements if not term.evidence}
+        result.gap_analysis.skills = [
+            skill for skill in result.gap_analysis.skills if canonical_skill(skill.skill) in missing_ids
+        ]
+        result.resume_rewrite = ""
 
         # If user is authenticated, save analysis and log activity
         saved_resume_id = None
@@ -252,9 +267,10 @@ async def analyze_resume_job(
             response_data["saved_resume_id"] = saved_resume_id
 
         # Deduct credits after successful processing
-        if current_user and not settings.tailor_is_free:
+        if current_user and not settings.free_access:
             try:
                 CreditService.deduct_credits(db, current_user.id, settings.credits_per_feature["AI_REVIEW"], "AI_REVIEW", description="AI Resume Analysis")
+                request.state.credits_charged = credits_needed
             except InsufficientCreditsError:
                 pass
 
@@ -392,6 +408,7 @@ async def rate_resume(
     role_hint: Optional[str] = Form(
         None, description="Optional role hint extracted from client-side resume parsing"
     ),
+    target_role: Optional[str] = Form(None, max_length=120),
     target_industry: Optional[str] = Form(
         None, description="User-specified target industry for more accurate rating"
     ),
@@ -426,7 +443,7 @@ async def rate_resume(
 
     # Credit gate
     settings = get_settings()
-    if current_user:
+    if current_user and not settings.free_access:
         credits_needed = settings.credits_per_feature["AI_REVIEW"]
         balance = CreditService.check_balance(db, current_user.id)
         if balance < credits_needed:
@@ -459,12 +476,6 @@ async def rate_resume(
         resume_text = resume_parser.parse(file_content, resume_file.filename)
         logger.info(f"[RATE-RESUME] Resume parsed successfully, length: {len(resume_text)} chars")
 
-        print(f"\n{'=' * 60}")
-        print("RESUME RATING - PARSED CONTENT")
-        print(f"{'=' * 60}")
-        print(resume_text[:1500] + "..." if len(resume_text) > 1500 else resume_text)
-        print(f"{'=' * 60}\n")
-
         # Explicitly check for AI API keys before proceeding
         settings = get_settings()
         if not settings.openai_api_key:
@@ -480,13 +491,14 @@ async def rate_resume(
         # Perform rating analysis with global timeout
         rating_service = RatingService()
         try:
-            # Wrap the analysis in an 80-second timeout (web-search market calls can be slow)
+            # Bound the combined writing and scoring requests.
             result = await asyncio.wait_for(
                 rating_service.analyze(
                     resume_text,
                     role_hint=effective_role_hint,
                     target_industry=target_industry or "",
                     target_experience=target_experience or "",
+                    target_role=target_role or "",
                 ),
                 timeout=80.0,
             )
@@ -500,7 +512,7 @@ async def rate_resume(
         # Compute growth recommendations (deterministic, no LLM needed)
         from app.services.growth_service import get_growth_recommendations
         growth_data = get_growth_recommendations(
-            target_role=role_hint or "",
+            target_role=target_role or role_hint or "",
             target_experience=target_experience or "",
         )
         result.growth_recommendations = growth_data
@@ -562,15 +574,17 @@ async def rate_resume(
         response_data = {
             "success": True,
             "result": result,
+            "resume_fingerprint": hashlib.sha256(file_content).hexdigest(),
         }
 
         if saved_resume_id:
             response_data["saved_resume_id"] = saved_resume_id
 
         # Deduct credits after successful processing
-        if current_user:
+        if current_user and not settings.free_access:
             try:
                 CreditService.deduct_credits(db, current_user.id, settings.credits_per_feature["AI_REVIEW"], "AI_REVIEW", description="Resume Rating")
+                request.state.credits_charged = credits_needed
             except InsufficientCreditsError:
                 pass
 
@@ -702,7 +716,7 @@ def _get_grade_from_score(score: int) -> str:
     "/tailor-with-keywords",
     response_model=TailorWithKeywordsResponse,
     responses={400: {"model": ErrorResponse}, 500: {"model": ErrorResponse}},
-    summary="Phase 2: Inject selected keywords into resume",
+    summary="Propose evidence-backed resume edits",
 )
 @limiter.limit("10/minute")
 async def tailor_with_keywords(
@@ -710,190 +724,71 @@ async def tailor_with_keywords(
     resume_file: UploadFile = File(..., description="Resume file (PDF or DOCX)"),
     job_description: str = Form(..., description="Full job description text"),
     selected_keywords: str = Form(..., description="JSON array of selected keywords"),
-    enhancement_mode: str = Form("keywords_grammar", description="'keywords_grammar' or 'full'"),
+    keyword_evidence: str = Form("{}", description="Candidate-confirmed examples by requirement ID"),
+    enhancement_mode: str = Form("keywords_grammar"),
     matched_skills: str = Form("[]", description="JSON array of matched skills from Phase 1"),
     match_score: int = Form(0, description="Match score from Phase 1"),
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    """Inject user-selected keywords into resume strategically."""
-    import json as json_module
-
+    """Propose edits from the posting and the candidate's own evidence."""
     request.state.user_id = current_user.id
-
-    # Credit gate
     settings = get_settings()
     _ensure_tailor_paid_access(current_user)
-    credits_needed = 0 if settings.tailor_is_free else settings.credits_per_feature.get("TAILOR_TO_JD", 4)
-    balance = CreditService.check_balance(db, current_user.id)
-    if balance < credits_needed:
-        raise HTTPException(
-            status_code=402,
-            detail={
-                "error": "insufficient_credits",
-                "required": credits_needed,
-                "available": balance,
-                "feature": "Tailor to JD"
-            }
-        )
+    credits_needed = 0 if settings.free_access else settings.credits_per_feature["TAILOR_TO_JD"]
+    if credits_needed and (balance := CreditService.check_balance(db, current_user.id)) < credits_needed:
+        raise HTTPException(status_code=402, detail={
+            "error": "insufficient_credits", "required": credits_needed,
+            "available": balance, "feature": "Tailor to JD",
+        })
 
-    # Validate file type
-    allowed_types = [
-        "application/pdf",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ]
-    if resume_file.content_type not in allowed_types:
+    if resume_file.content_type not in {"application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}:
         raise HTTPException(status_code=400, detail="Resume must be a PDF or DOCX file")
-
-    # Parse form data
     try:
-        keywords_list = json_module.loads(selected_keywords)
-        matched_list = json_module.loads(matched_skills)
-    except (json_module.JSONDecodeError, TypeError) as e:
-        raise HTTPException(status_code=400, detail=f"Invalid JSON in form fields: {e}")
+        selected = json.loads(selected_keywords)
+        confirmed = json.loads(keyword_evidence)
+        if not isinstance(selected, list) or not all(isinstance(value, str) for value in selected):
+            raise ValueError("Select keywords from the job posting.")
+        if not isinstance(confirmed, dict) or not all(isinstance(value, str) for value in confirmed.values()):
+            raise ValueError("Provide a short example for each confirmed skill.")
+        resume_text = ResumeParser().parse(await resume_file.read(), resume_file.filename)
+    except (ValueError, TypeError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
-    if not keywords_list:
-        raise HTTPException(status_code=400, detail="selected_keywords must contain at least one keyword")
-
-    if enhancement_mode not in ("keywords_grammar", "full"):
-        raise HTTPException(status_code=400, detail="enhancement_mode must be 'keywords_grammar' or 'full'")
-
-    try:
-        # Parse resume
-        resume_parser = ResumeParser()
-        file_content = await resume_file.read()
-        resume_text = resume_parser.parse(file_content, resume_file.filename)
-
-        # Extract real contact info BEFORE it gets redacted in the prompt builder
-        _tw_email_m = re.search(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}", resume_text)
-        _tw_phone_m = re.search(r"(?<!\d)(?:\+?1[\s.\-]?)?\(?[0-9]{3}\)?[\s.\-]?\d{3}[\s.\-]?\d{4}(?!\d)", resume_text)
-        _tw_real_email = _tw_email_m.group(0) if _tw_email_m else ""
-        _tw_real_phone = _tw_phone_m.group(0).strip() if _tw_phone_m else ""
-
-        # Build prompt
-        from app.services.prompt_builder import PromptBuilder
-        from app.services.openai_client import OpenAIClient
-
-        prompt = PromptBuilder.build_jd_keyword_injection_prompt(
-            resume_text=resume_text,
-            job_description=job_description,
-            selected_keywords=keywords_list,
-            matched_skills=matched_list,
-            enhancement_mode=enhancement_mode,
-        )
-
-        # Call LLM
-        llm_client = OpenAIClient()
-        result_data = await llm_client.generate(
-            prompt,
-            temperature=0.0,
-            max_output_tokens=16384,
-        )
-
-        # Parse response
-        if not isinstance(result_data, dict):
-            try:
-                result_data = json_module.loads(result_data) if isinstance(result_data, str) else result_data
-            except (json_module.JSONDecodeError, TypeError):
-                raise HTTPException(status_code=502, detail="AI returned invalid response. Please try again.")
-
-        # Handle {"response": "..."} wrapping
-        if "tailored_resume" not in result_data and "response" in result_data:
-            try:
-                inner = json_module.loads(result_data["response"]) if isinstance(result_data["response"], str) else result_data["response"]
-                if isinstance(inner, dict) and "tailored_resume" in inner:
-                    result_data = inner
-            except (json_module.JSONDecodeError, TypeError):
-                pass
-
-        tailored_resume = result_data.get("tailored_resume", "")
-        if not tailored_resume.strip():
-            raise HTTPException(status_code=502, detail="AI returned empty resume. Please try again.")
-
-        # Restore real contact info that was redacted before the LLM saw the prompt
-        if _tw_real_email:
-            tailored_resume = tailored_resume.replace("[EMAIL_REDACTED]", _tw_real_email)
-        if _tw_real_phone:
-            tailored_resume = tailored_resume.replace("[PHONE_REDACTED]", _tw_real_phone)
-
-        # Build result
-        keywords_added = []
-        for item in result_data.get("keywords_added", []):
-            if isinstance(item, dict):
-                keywords_added.append(KeywordAddedDetail(
-                    keyword=item.get("keyword", ""),
-                    location=item.get("location", ""),
-                    context=item.get("context", ""),
-                ))
-
-        project_enhancements = []
-        for item in result_data.get("project_enhancements", []):
-            if isinstance(item, dict):
-                project_enhancements.append(ProjectEnhancement(
-                    project_name=item.get("project_name", ""),
-                    keywords_added=item.get("keywords_added", []),
-                    original_snippet=item.get("original_snippet", ""),
-                    enhanced_snippet=item.get("enhanced_snippet", ""),
-                ))
-
-        result = TailorWithKeywordsResult(
-            tailored_resume=tailored_resume,
-            keywords_added=keywords_added,
-            keywords_skipped=result_data.get("keywords_skipped", []),
-            project_enhancements=project_enhancements,
-            estimated_new_match_score=result_data.get("estimated_new_match_score", 0),
-            improvements_summary=result_data.get("improvements_summary", ""),
-            cover_letter=result_data.get("cover_letter", ""),
-        )
-
-        # Deduct credits
+    requirements = job_requirements(job_description, resume_text)
+    selected_ids = {canonical_skill(term) for term in selected[:60]}
+    edits = keyword_edits(resume_text, requirements, list(selected_ids), confirmed)
+    tailored_resume = apply_edits(resume_text, edits)
+    final_requirements = job_requirements(job_description, tailored_resume)
+    new_ids = {row.id for row in requirements if not row.evidence}
+    added = [
+        KeywordAddedDetail(keyword=row.keyword, location="Additional experience", context=row.evidence or "")
+        for row in final_requirements if row.id in new_ids and row.evidence
+    ]
+    skipped = [
+        {"keyword": row.keyword, "reason": "A supporting example is needed."}
+        for row in final_requirements if row.id in selected_ids and not row.evidence
+    ]
+    if credits_needed:
         try:
-            if credits_needed:
-                CreditService.deduct_credits(
-                    db, current_user.id,
-                    credits_needed,
-                    "TAILOR_TO_JD",
-                    description="Tailor to JD (keyword injection)"
-                )
+            CreditService.deduct_credits(
+                db, current_user.id, credits_needed, "TAILOR_TO_JD", description="Tailor to JD",
+            )
+            request.state.credits_charged = credits_needed
         except InsufficientCreditsError:
             pass
-
-        # Save tailored resume PDF to Supabase Storage for the My Resumes section
-        try:
-            import re as re_mod
-            import time as time_mod
-            from app.services.storage_service import upload_resume as upload_resume_fn
-            from app.services.pdf_service import text_to_pdf
-            from app.db.crud import GeneratedResumeCRUD as GenResumeCRUD
-
-            ts = int(time_mod.time())
-            safe_name = re_mod.sub(r'[^\w.-]', '_', resume_file.filename or 'resume')
-            tailored_pdf = text_to_pdf(tailored_resume)
-            tailored_path = f"{current_user.id}/tailored_{ts}_{safe_name}.pdf"
-            upload_resume_fn(tailored_path, tailored_pdf, "application/pdf")
-            GenResumeCRUD.create(db, {
-                "user_id": current_user.id,
-                "resume_type": "enhanced",
-                "display_name": f"Tailored — {resume_file.filename or 'Resume'}",
-                "storage_path": tailored_path,
-                "original_filename": resume_file.filename,
-            })
-        except Exception as store_err:
-            logger.warning("[TAILOR-KEYWORDS] Storage save failed (non-fatal): %s", store_err)
-
-        return TailorWithKeywordsResponse(success=True, result=result)
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"[TAILOR-KEYWORDS] Error: {type(e).__name__}: {e}")
-        raise HTTPException(status_code=500, detail="Failed to tailor resume. Please try again.")
+    return TailorWithKeywordsResponse(result=TailorWithKeywordsResult(
+        original_resume=resume_text, edits=edits, requirements=requirements,
+        tailored_resume=tailored_resume, keywords_added=added, keywords_skipped=skipped,
+        estimated_new_match_score=requirement_score(final_requirements),
+        improvements_summary=f"{len(edits)} proposed resume edits.",
+    ))
 
 
 @router.post(
     "/auto-select-keywords",
     response_model=AutoSelectKeywordsResponse,
-    summary="AI auto-selects keywords user likely possesses",
+    summary="Find keywords supported by the resume",
 )
 @limiter.limit("15/minute")
 async def auto_select_keywords(
@@ -903,76 +798,19 @@ async def auto_select_keywords(
     current_user: models.User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    """Let AI decide which missing keywords the user likely possesses."""
-    import json as json_module
-
+    """Return only candidates with a supporting resume excerpt."""
     request.state.user_id = current_user.id
     _ensure_tailor_paid_access(current_user)
-
-    # Validate file type
-    allowed_types = [
-        "application/pdf",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ]
-    if resume_file.content_type not in allowed_types:
-        raise HTTPException(status_code=400, detail="Resume must be a PDF or DOCX file")
-
     try:
-        keywords_list = json_module.loads(missing_keywords)
-    except (json_module.JSONDecodeError, TypeError):
-        raise HTTPException(status_code=400, detail="Invalid JSON in missing_keywords")
+        candidates = json.loads(missing_keywords)
+        if not isinstance(candidates, list) or not all(isinstance(term, str) for term in candidates):
+            raise ValueError("Send a list of keywords.")
+        resume_text = ResumeParser().parse(await resume_file.read(), resume_file.filename)
+    except (ValueError, TypeError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
-    if not keywords_list:
-        return AutoSelectKeywordsResponse(selected_keywords=[], reasoning={})
-
-    try:
-        # Parse resume
-        resume_parser = ResumeParser()
-        file_content = await resume_file.read()
-        resume_text = resume_parser.parse(file_content, resume_file.filename)
-
-        # Build prompt
-        from app.services.prompt_builder import PromptBuilder
-        from app.services.openai_client import OpenAIClient
-
-        prompt = PromptBuilder.build_auto_select_prompt(
-            resume_text=resume_text,
-            missing_keywords=keywords_list,
-        )
-
-        # Call LLM
-        llm_client = OpenAIClient()
-        result_data = await llm_client.generate(prompt, temperature=0.0)
-
-        # Parse response
-        if not isinstance(result_data, dict):
-            try:
-                result_data = json_module.loads(result_data) if isinstance(result_data, str) else result_data
-            except (json_module.JSONDecodeError, TypeError):
-                return AutoSelectKeywordsResponse(selected_keywords=[], reasoning={})
-
-        # Handle {"response": "..."} wrapping
-        if "selected_keywords" not in result_data and "response" in result_data:
-            try:
-                inner = json_module.loads(result_data["response"]) if isinstance(result_data["response"], str) else result_data["response"]
-                if isinstance(inner, dict):
-                    result_data = inner
-            except (json_module.JSONDecodeError, TypeError):
-                pass
-
-        selected = result_data.get("selected_keywords", [])
-        reasoning = result_data.get("reasoning", {})
-
-        # Validate: only return keywords that were in the original list
-        valid_keywords = [kw for kw in selected if kw in keywords_list]
-
-        return AutoSelectKeywordsResponse(
-            selected_keywords=valid_keywords,
-            reasoning={k: v for k, v in reasoning.items() if k in valid_keywords},
-        )
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"[AUTO-SELECT] Error: {type(e).__name__}: {e}")
-        return AutoSelectKeywordsResponse(selected_keywords=[], reasoning={})
+    evidence = {
+        term: excerpt for term in candidates[:60]
+        if (excerpt := find_skill_evidence(resume_text, term))
+    }
+    return AutoSelectKeywordsResponse(selected_keywords=list(evidence), reasoning=evidence)

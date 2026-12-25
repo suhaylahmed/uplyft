@@ -2,7 +2,6 @@ import React from 'react';
 import { useLocation } from 'react-router-dom';
 import DemoSection from '../components/DemoSection';
 import { useAppStore } from '../store/useAppStore';
-import { TAILOR_IS_FREE } from '../config/pricing';
 
 /**
  * Tailor Resume to Job Description Page
@@ -13,7 +12,8 @@ const TailorResumePage = () => {
     const location = useLocation();
     const { resumeFile, jobDescription } = location.state || {};
     const auth = useAppStore((state) => state.auth);
-    const isTailorLocked = !TAILOR_IS_FREE && !auth.paidAccess;
+    const freeAccess = useAppStore((state) => state.freeAccess);
+    const isTailorLocked = !freeAccess && !auth.paidAccess;
     const lockMessage = auth.planExpiresAt
         ? 'Your plan has expired. Upgrade to access Tailor.'
         : 'Upgrade to access Tailor.';

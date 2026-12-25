@@ -161,6 +161,8 @@ async def create_checkout_session(
     current_user: models.User = Depends(require_user),
 ):
     settings = get_settings()
+    if settings.free_access:
+        raise HTTPException(status_code=409, detail="Uplyft is free. Checkout is unavailable.")
     quote = _resolve_purchase_quote(checkout_request)
     metadata = _build_purchase_metadata(quote, current_user)
 

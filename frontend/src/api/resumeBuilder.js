@@ -2,7 +2,7 @@
  * Resume Builder API client
  * Handles PDF export and resume CRUD
  */
-import client, { API_BASE_URL, fetchWithRetry } from './client';
+import client, { API_BASE_URL, fetchWithRetry, reportCreditCharge } from './client';
 
 /**
  * Default empty resume schema
@@ -42,10 +42,7 @@ export const renderPdf = async (resume, templateId) => {
         throw new Error(errorData.detail || `PDF generation failed (${response.status})`);
     }
 
-    // Trigger credit deduction animation (uses fetchWithRetry, not axios client)
-    window.dispatchEvent(
-        new CustomEvent('credit-deduction', { detail: { cost: 2 } })
-    );
+    reportCreditCharge(response.headers.get('x-credits-charged'));
 
     const contentType = response.headers.get('content-type') || '';
 

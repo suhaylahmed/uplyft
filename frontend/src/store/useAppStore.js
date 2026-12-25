@@ -66,6 +66,9 @@ const deserializeFile = (fileData) => {
 export const useAppStore = create(
     persist(
         (set, get) => ({
+            freeAccess: true,
+            accessLoaded: false,
+            setFreeAccess: (freeAccess) => set({ freeAccess, accessLoaded: true }),
             // ==================== RESUME RATING STATE ====================
             resumeRating: {
                 resumeFile: null,        // Stored as serialized object
@@ -251,8 +254,7 @@ export const useAppStore = create(
                 results: null,           // Parsed JSON results
                 showResults: false,
                 originalText: '',
-                missingKeywords: null,   // Missing keywords from rating analysis
-                inferredRole: ''         // Inferred role from rating analysis
+                ratingContext: null
             },
 
             // Actions for enhanceResume
@@ -311,13 +313,9 @@ export const useAppStore = create(
                 }));
             },
 
-            setEnhanceResumeRatingContext: (missingKeywords, inferredRole) => {
+            setEnhanceResumeRatingContext: (ratingContext) => {
                 set((state) => ({
-                    enhanceResume: {
-                        ...state.enhanceResume,
-                        missingKeywords: missingKeywords || null,
-                        inferredRole: inferredRole || ''
-                    }
+                    enhanceResume: { ...state.enhanceResume, ratingContext }
                 }));
             },
 
@@ -328,8 +326,7 @@ export const useAppStore = create(
                         results: null,
                         showResults: false,
                         originalText: '',
-                        missingKeywords: null,
-                        inferredRole: ''
+                        ratingContext: null
                     }
                 }));
             },
@@ -479,8 +476,7 @@ export const useAppStore = create(
                         results: null,
                         showResults: false,
                         originalText: '',
-                        missingKeywords: null,
-                        inferredRole: ''
+                        ratingContext: null
                     },
                     jobsForYou: {
                         resumeFile: null,
