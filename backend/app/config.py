@@ -37,8 +37,10 @@ def parse_cors_origins(value: str) -> List[str]:
 class Settings(BaseSettings):
     # OpenAI API Configuration
     openai_api_key: Optional[str] = None
-    openai_model: str = "gpt-4o"
-    resume_parse_model: str = "gpt-4o-mini"
+    # Every AI call uses these. gpt-6 models only accept `temperature` with
+    # reasoning_effort="none", and take `max_completion_tokens`, not `max_tokens`.
+    openai_model: str = "gpt-6-luna"
+    resume_parse_model: str = "gpt-6-luna"
     developer_alert_webhook_url: Optional[str] = None
 
     request_timeout: int = 60

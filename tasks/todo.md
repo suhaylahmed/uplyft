@@ -24,7 +24,7 @@
 - [x] Supabase project restored: 57 users, schema matches the code, sign-in and dashboard queries pass read-only against it
 - [x] Railway: moved to Singapore, start command set to `api.index:app` in the service settings
 - [x] Deployed a071c87b (deployment 6530e671): SUCCESS, "Database initialized successfully", API answers from uplyft.pro
-- [ ] Try one real Google sign-in
+- [x] Real Google sign-in confirmed in the prod logs
 
 ## Review
 Simulated 220 ms (US West) and 60 ms (Singapore) round trips to the database:
@@ -37,4 +37,10 @@ Simulated 220 ms (US West) and 60 ms (Singapore) round trips to the database:
 - [x] No plan or credits needed for any Tailor step (`/analyze`, `/analyze/auto-select-keywords`, `/analyze/tailor-with-keywords`, recommendations); sign-in still required to tailor
 - [x] Keyword popup opened off-screen: `.page-transition` kept its transform after the animation
 - [ ] After the hackathon: set `TAILOR_IS_FREE = false` in `frontend/src/config/pricing.js` and `TAILOR_IS_FREE=false` on Railway
-- [ ] Before 2027-01-14: move off `gpt-4o` and `gpt-4o-mini` (OpenAI shuts them down; it recommends `gpt-6-luna`)
+- [x] Moved off `gpt-4o` and `gpt-4o-mini` before their 2027-01-14 shutdown
+
+# All AI calls on gpt-6-luna (2026-12-25)
+
+- [x] One setting (`openai_model`) for every call; reasoning off, because gpt-6 rejects `temperature` otherwise; `max_completion_tokens` instead of `max_tokens`
+- [x] LLM ATS score imported a missing module and always returned 30; now calls the model
+- [x] Tested live: analyze, auto-select, tailor, rating, insights, enhance, text and image parsing, web search. Test suite unchanged (same 30 failures, 1 error)

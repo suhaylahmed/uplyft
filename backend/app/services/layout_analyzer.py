@@ -26,7 +26,7 @@ class LayoutAnalyzer:
         self.settings = get_settings()
         self.use_vision = False
         self.client = None
-        self.model_name = "gpt-4o-mini"
+        self.model_name = self.settings.openai_model
 
         if self.settings.openai_api_key:
             try:
@@ -244,7 +244,7 @@ Return ONLY the JSON object."""
         try:
             image_b64 = base64.b64encode(image_data).decode()
             response = await self._openai_client.chat.completions.create(
-                model="gpt-4o-mini",
+                model=self.model_name,
                 messages=[
                     {
                         "role": "user",
@@ -259,7 +259,8 @@ Return ONLY the JSON object."""
                         ],
                     }
                 ],
-                max_tokens=4000,
+                reasoning_effort="none",
+                max_completion_tokens=4000,
                 temperature=0.0,
             )
             result_text = response.choices[0].message.content.strip()

@@ -418,7 +418,7 @@ class TextResumeParser:
             from app.config import get_settings
 
             settings = get_settings()
-            parse_model = getattr(settings, "resume_parse_model", "gpt-4o-mini")
+            parse_model = settings.resume_parse_model
 
             print(f"[LLM FALLBACK] Calling OpenAI model={parse_model}")
             logger.info("Calling OpenAI LLM fallback with model=%s", parse_model)

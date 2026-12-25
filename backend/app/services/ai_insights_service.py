@@ -1,5 +1,5 @@
 """
-AI Insights Service — gpt-4o powered analysis for resume rating tabs.
+AI Insights Service — OpenAI powered analysis for resume rating tabs.
 
 Provides:
   1. Missing keywords with explanations
@@ -26,8 +26,6 @@ from app.utils.pii_redactor import redact_pii
 
 logger = logging.getLogger(__name__)
 
-# Hard model pin — user requirement
-_MODEL = "gpt-4o"
 _MAX_RESUME_CHARS = 12_000
 
 
@@ -86,7 +84,7 @@ def _infer_keyword_category(keyword: str) -> str:
 
 
 class AIInsightsService:
-    """Runs 4 parallel gpt-4o calls for the AI-powered resume rating tabs."""
+    """Runs 4 parallel OpenAI calls for the AI-powered resume rating tabs."""
 
     def __init__(self):
         settings = get_settings()
@@ -404,10 +402,10 @@ Return JSON: {{"adaptation_strategy": [{{...}}]}}
     # OpenAI call helper
     # ------------------------------------------------------------------
     async def _call(self, prompt: str) -> Dict[str, Any]:
-        """Single gpt-4o call returning parsed JSON dict."""
+        """Single OpenAI call returning parsed JSON dict."""
         try:
             completion = await self._client.chat.completions.create(
-                model=_MODEL,
+                model=get_settings().openai_model,
                 messages=[
                     {
                         "role": "system",
@@ -419,7 +417,8 @@ Return JSON: {{"adaptation_strategy": [{{...}}]}}
                     {"role": "user", "content": prompt},
                 ],
                 temperature=0.3,
-                max_tokens=4096,
+                reasoning_effort="none",
+                max_completion_tokens=4096,
                 response_format={"type": "json_object"},
             )
             content = (
@@ -429,5 +428,5 @@ Return JSON: {{"adaptation_strategy": [{{...}}]}}
             ) or ""
             return _safe_parse(content)
         except Exception as e:
-            logger.error("gpt-4o call failed: %s", e)
+            logger.error("OpenAI call failed: %s", e)
             raise

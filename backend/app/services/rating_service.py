@@ -229,7 +229,7 @@ class RatingService:
         )
 
         from app.services.openai_client import OpenAIClient
-        mini_client = OpenAIClient(model="gpt-4o")
+        mini_client = OpenAIClient()
         return await mini_client.generate(prompt)
 
     async def _build_result(
@@ -2509,21 +2509,10 @@ Return ONLY a JSON object with this exact format:
 {{"ats_score": <integer 0-100>}}"""
 
         try:
-            from ..utils.openai_client import get_openai_client
-            client = get_openai_client()
-            response = await client.chat.completions.create(
-                model="gpt-4o",
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.1,
-                max_tokens=50,
+            data = await self.openai_client.generate(
+                prompt, temperature=0.1, max_output_tokens=50
             )
-            raw = response.choices[0].message.content.strip()
-            import json, re
-            json_match = re.search(r'\{[^}]+\}', raw)
-            if json_match:
-                data = json.loads(json_match.group())
-                score = int(data.get("ats_score", 30))
-                return max(0, min(100, score))
+            return max(0, min(100, int(data["ats_score"])))
         except Exception as e:
             print(f"⚠️  LLM ATS fallback failed: {e}")
         return 30  # Conservative fallback

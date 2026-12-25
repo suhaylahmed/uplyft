@@ -111,7 +111,7 @@ class DesignAnalyzer:
 
     def __init__(self):
         self.settings = get_settings()
-        self.model_name = "gpt-4o-mini"  # Vision-capable model
+        self.model_name = self.settings.openai_model
         self._openai_client = None
 
         if self.settings.openai_api_key:
@@ -175,7 +175,8 @@ class DesignAnalyzer:
                     }
                 ],
                 temperature=0.2,
-                max_tokens=4096,
+                reasoning_effort="none",
+                max_completion_tokens=4096,
                 response_format={"type": "json_object"},
             ))
         except Exception as e:

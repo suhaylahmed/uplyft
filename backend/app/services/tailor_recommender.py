@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db.crud import LearningItemCRUD
 from app.db.models import LearningItem, LearningItemType
 
@@ -371,13 +372,15 @@ Rules:
             
             # Call OpenAI
             response = self.openai_client.chat.completions.create(
-                model="gpt-3.5-turbo",
+                model=get_settings().openai_model,
                 messages=[
                     {"role": "system", "content": "You are a helpful career advisor. You only recommend items from the provided list."},
                     {"role": "user", "content": prompt}
                 ],
                 temperature=0.3,
-                max_tokens=800,
+                reasoning_effort="none",
+                max_completion_tokens=800,
+                response_format={"type": "json_object"},
             )
             
             # Parse response

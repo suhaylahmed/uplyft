@@ -24,12 +24,7 @@ class OpenAIClient:
 
         if self.settings.openai_api_key:
             self._openai_client = AsyncOpenAI(api_key=self.settings.openai_api_key)
-            # Use provided model, or default to openai_model (gpt-4o).
-            # gpt-4o-mini is ONLY used when explicitly passed (e.g. resume parsing).
-            if model:
-                self.model = model
-            else:
-                self.model = getattr(self.settings, "openai_model", "gpt-4o")
+            self.model = model or self.settings.openai_model
         else:
             self.model = ""
 
@@ -62,7 +57,7 @@ class OpenAIClient:
     ) -> Dict[str, Any]:
         """Generate structured JSON using OpenAI Responses API with live web search.
 
-        Uses the web_search_preview built-in tool so GPT-4o can ground its
+        Uses the web_search_preview built-in tool so the model can ground its
         response in real, current web content (job postings, industry reports, etc.)
         rather than training-data knowledge alone.
 
@@ -75,9 +70,10 @@ class OpenAIClient:
 
         try:
             response = await self._openai_client.responses.create(
-                model=self.model or "gpt-4o",
+                model=self.model,
                 tools=[{"type": "web_search_preview"}],
                 input=prompt,
+                reasoning={"effort": "none"},
                 temperature=temperature if temperature is not None else 0.2,
                 max_output_tokens=max_output_tokens or self.max_tokens,
             )
@@ -124,7 +120,7 @@ class OpenAIClient:
             raise ValueError("OpenAI client is not configured.")
 
         base_payload = {
-            "model": self.model or "gpt-4o",
+            "model": self.model,
             "messages": [
                 {
                     "role": "system",
@@ -133,7 +129,8 @@ class OpenAIClient:
                 {"role": "user", "content": prompt},
             ],
             "temperature": 0.2 if temperature is None else temperature,
-            "max_tokens": max_output_tokens or self.max_tokens,
+            "reasoning_effort": "none",
+            "max_completion_tokens": max_output_tokens or self.max_tokens,
         }
 
         payload = dict(base_payload)
@@ -214,7 +211,8 @@ class OpenAIClient:
                 model=self.model,
                 messages=messages,
                 temperature=temperature,
-                max_tokens=max_tokens,
+                reasoning_effort="none",
+                max_completion_tokens=max_tokens,
                 response_format={"type": "json_object"},
             )
 

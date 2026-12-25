@@ -621,7 +621,7 @@ async def get_ai_insights(
     Generate AI-powered insights for the resume rating tabs.
 
     Returns missing keywords, career insights, certifications,
-    and adaptation strategy — all via parallel gpt-4o calls.
+    and adaptation strategy — all via parallel OpenAI calls.
     """
     if current_user:
         request.state.user_id = current_user.id
