@@ -44,3 +44,16 @@ Simulated 220 ms (US West) and 60 ms (Singapore) round trips to the database:
 - [x] One setting (`openai_model`) for every call; reasoning off, because gpt-6 rejects `temperature` otherwise; `max_completion_tokens` instead of `max_tokens`
 - [x] LLM ATS score imported a missing module and always returned 30; now calls the model
 - [x] Tested live: analyze, auto-select, tailor, rating, insights, enhance, text and image parsing, web search. Test suite unchanged (same 30 failures, 1 error)
+
+# Enhance: template download and job search handoff (2026-12-26)
+
+- [x] Download Resume opens the shared template picker (the one Tailor used through Resume Builder until fb82a24), then the browser's Save as PDF window
+- [x] The download parses without the account, so it never overwrites the saved Resume Builder draft
+- [x] Detailed Job Search stores the enhanced resume in the job search section, replacing the old file and results; the page used to ignore the file it was sent
+- [x] Notes when no edits are accepted, and lists any lines a template left out
+- [x] Picker no longer sits under the navbar; Modern Sidebar no longer prints a blank second page; an email address is no longer read as a website
+- [ ] Awards, Publications and Volunteer are dropped by the parser on `main`; the fix is in local Resume Builder work that is not pushed
+
+## Review
+- Chromium run of all 8 templates, the job search handoff and the Resume Builder export; PDFs checked by eye
+- Backend suite: same 30 failures and 1 collection error as before the change; 3 new tests pass

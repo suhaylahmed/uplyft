@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { TEMPLATES, TEMPLATE_LIST } from '../templates/index.js';
 
 const SAMPLE_RESUME = {
@@ -66,7 +67,14 @@ const SAMPLE_RESUME = {
     ],
 };
 
-const TemplateSelectionModal = ({ isOpen, onClose, initialTemplate, onApplyTemplate }) => {
+const TemplateSelectionModal = ({
+    isOpen,
+    onClose,
+    initialTemplate,
+    onApplyTemplate,
+    applyLabel = 'Apply Template',
+    hint = 'You can change your template anytime from the editor',
+}) => {
     const [selected, setSelected] = useState(initialTemplate || 'ats_classic');
 
     useEffect(() => {
@@ -97,7 +105,8 @@ const TemplateSelectionModal = ({ isOpen, onClose, initialTemplate, onApplyTempl
         onClose();
     };
 
-    return (
+    // Rendered in <body> so no page's stacking context can put the navbar on top of it.
+    return createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
             {/* Backdrop */}
             <div
@@ -230,17 +239,18 @@ const TemplateSelectionModal = ({ isOpen, onClose, initialTemplate, onApplyTempl
                 {/* Footer */}
                 <div className="px-5 sm:px-6 py-4 border-t border-borderLight flex items-center justify-between flex-shrink-0 bg-[var(--bg-secondary)]">
                     <p className="text-xs text-muted hidden sm:block">
-                        You can change your template anytime from the editor
+                        {hint}
                     </p>
                     <button
                         onClick={handleApply}
                         className="btn-primary px-8 py-2.5 text-sm font-medium ml-auto"
                     >
-                        Apply Template
+                        {applyLabel}
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

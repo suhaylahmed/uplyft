@@ -521,8 +521,8 @@ class ResumeExtractor:
         if github_match:
             contact["website"] = github_match.group(0)
         else:
-            # Look for any URL that isn't LinkedIn
-            for url_match in _URL_RE.finditer(header_text):
+            # Look for any URL that isn't LinkedIn, or part of the email address
+            for url_match in _URL_RE.finditer(_EMAIL_RE.sub(" ", header_text)):
                 url = url_match.group(0)
                 if "linkedin.com" not in url.lower() and len(url) > 5:
                     contact["website"] = url

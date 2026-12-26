@@ -111,10 +111,12 @@ export const parseResumeUpload = async (file) => {
  * for deterministic schema conversion + confidence scoring.
  *
  * @param {{ raw_text: string, source: "pdf"|"docx", meta?: object }} payload
+ * @param {{ saveDraft?: boolean }} options - The backend saves the result over the signed-in
+ *   user's Resume Builder draft. Pass saveDraft: false to parse without an account and keep that draft.
  * @returns {Promise<{ resume: object, confidence: number, warnings: string[] }>}
  */
-export const parseResumeText = async ({ raw_text, source, meta }) => {
-    const authToken = localStorage.getItem('authToken');
+export const parseResumeText = async ({ raw_text, source, meta }, { saveDraft = true } = {}) => {
+    const authToken = saveDraft ? localStorage.getItem('authToken') : null;
 
     const response = await fetchWithRetry(`${API_BASE_URL}/resume-builder/parse-text`, {
         method: 'POST',

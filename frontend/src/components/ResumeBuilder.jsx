@@ -8,6 +8,7 @@ import { getOptimizedResume, clearOptimizedResume, markResumeAsConsumed, saveDra
 import AIEnhanceButton from './AIEnhanceButton';
 import useAppStore from '../store/useAppStore';
 import TemplateSelectionModal from './TemplateSelectionModal';
+import { openPrintWindow, printResumeHtml } from '../lib/printResume';
 
 // ─── Debounce Hook ───
 function useDebounce(value, delay) {
@@ -715,68 +716,12 @@ const ResumeBuilder = () => {
             // Clone the preview HTML content
             const resumeHtml = previewContainer.innerHTML;
 
-            // Open a new window with the resume content and print-optimized CSS
-            const printWindow = window.open('', '_blank', 'width=850,height=1100');
+            const printWindow = openPrintWindow();
             if (!printWindow) {
                 alert('Popup blocked. Please allow popups for this site to download PDF.');
                 return;
             }
-
-            printWindow.document.write(`<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8" />
-    <title>Resume - ${resume?.contact?.name || 'Download'}</title>
-    <style>
-        /* Reset */
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-        
-        html, body {
-            width: 100%;
-            margin: 0;
-            padding: 0;
-            background: #fff;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-            color-adjust: exact !important;
-        }
-
-        body {
-            display: flex;
-            justify-content: center;
-        }
-
-        /* Remove the outer preview wrapper styles, keep only the resume content */
-        body > div {
-            width: 100%;
-            max-width: 850px;
-        }
-
-        @media print {
-            html, body { 
-                margin: 0; 
-                padding: 0;
-                background: #fff;
-            }
-            @page { 
-                size: letter; 
-                margin: 0.3in; 
-            }
-        }
-    </style>
-</head>
-<body>
-    <div>${resumeHtml}</div>
-</body>
-</html>`);
-
-            printWindow.document.close();
-
-            // Wait for content to render, then trigger print
-            setTimeout(() => {
-                printWindow.focus();
-                printWindow.print();
-            }, 400);
+            printResumeHtml(printWindow, resumeHtml, resume?.contact?.name);
         } catch (err) {
             console.error('PDF export error:', err);
             alert('Failed to generate PDF. Please try again.');
