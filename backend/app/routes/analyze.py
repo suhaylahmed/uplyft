@@ -167,7 +167,9 @@ async def analyze_resume_job(
             result = await asyncio.wait_for(matcher.analyze(resume_text, job_description), timeout=24)
         except Exception as error:
             logger.warning("Optional job analysis unavailable: %s", type(error).__name__)
-            result = MatchResult(match_score=0, gap_analysis=GapAnalysis())
+            result = MatchResult(
+                match_score=0, gap_analysis=GapAnalysis(), resume_rewrite="", cover_letter="",
+            )
         requirements = job_requirements(job_description, resume_text)
         result.requirements = requirements
         result.original_resume = resume_text

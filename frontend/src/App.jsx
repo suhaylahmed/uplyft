@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import Hero from './components/Hero';
+import Differentiators from './components/Differentiators';
 import Pricing from './components/Pricing';
 import Navbar from './components/Navbar';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -37,14 +38,31 @@ const PageLoader = () => (
 const HomePage = () => {
     const freeAccess = useAppStore((state) => state.freeAccess);
     return (
-        <div className="min-h-screen bg-white">
-            <Hero />
+        <div className="min-h-screen page-transition" style={{ background: '#ffffff' }}>
+            {/* Sky section: dark blue brush at top, linear sky gradient down to bright white */}
+            <div style={{
+                background: 'radial-gradient(ellipse 100% 200px at 50% 0%, rgba(15, 32, 64, 0.12) 0%, transparent 100%), linear-gradient(180deg, #a8d4f0 0%, #c8e8f8 8%, #dff0fb 25%, #f2f9fe 50%, #fafdff 75%, #ffffff 100%)'
+            }}>
+                <Hero />
+            </div>
+            <Differentiators />
             {!freeAccess && <Pricing />}
-            <footer className="mx-auto flex max-w-6xl items-center justify-between px-6 py-8 text-sm text-[#435c72] sm:px-10">
-                <Logo />
-                <div className="flex gap-5">
-                    {!freeAccess && <a href="/pricing" className="hover:underline">Pricing</a>}
-                    <a href="/contact" className="hover:underline">Contact</a>
+            <footer style={{ backgroundColor: '#1a2d47' }} className="py-12 px-6">
+                <div className="max-w-6xl mx-auto">
+                    <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                        <Logo white />
+                        <div className="flex items-center gap-6">
+                            <a href="#" className="text-sm transition-colors" style={{ color: 'rgba(255,255,255,0.6)' }} onMouseEnter={e => e.target.style.color = '#ffffff'} onMouseLeave={e => e.target.style.color = 'rgba(255,255,255,0.6)'}>About</a>
+                            <a href="#" className="text-sm transition-colors" style={{ color: 'rgba(255,255,255,0.6)' }} onMouseEnter={e => e.target.style.color = '#ffffff'} onMouseLeave={e => e.target.style.color = 'rgba(255,255,255,0.6)'}>Privacy</a>
+                            <a href="#" className="text-sm transition-colors" style={{ color: 'rgba(255,255,255,0.6)' }} onMouseEnter={e => e.target.style.color = '#ffffff'} onMouseLeave={e => e.target.style.color = 'rgba(255,255,255,0.6)'}>Terms</a>
+                            <a href="/contact" className="text-sm transition-colors" style={{ color: 'rgba(255,255,255,0.6)' }} onMouseEnter={e => e.target.style.color = '#ffffff'} onMouseLeave={e => e.target.style.color = 'rgba(255,255,255,0.6)'}>Contact</a>
+                        </div>
+                    </div>
+                    <div className="mt-8 pt-6" style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                        <p className="text-center text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                            © 2026 Uplyft. Built to win interviews.
+                        </p>
+                    </div>
                 </div>
             </footer>
         </div>

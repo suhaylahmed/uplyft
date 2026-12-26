@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,6 +8,7 @@ from app.config import get_settings
 from app.db.database import get_db
 from app.main import app
 from app.routes.auth import get_current_user, require_user
+from app.services.matcher import MatcherService
 from app.services.credit_service import CreditService
 from app.services.resume_parser import ResumeParser
 
@@ -68,3 +70,18 @@ def test_restoring_paid_mode_reenables_rating_credit_gate(signed_in_client, monk
     assert signed_in_client.get("/api/access").json() == {"free_access": False}
     response = signed_in_client.post("/analyze/rate-resume", files=upload())
     assert response.status_code == 402, response.text
+
+
+def test_tailor_still_matches_quoted_requirements_when_optional_ai_fails(signed_in_client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "free_access", True)
+    monkeypatch.setattr(MatcherService, "analyze", AsyncMock(side_effect=TimeoutError))
+    response = signed_in_client.post(
+        "/analyze", files=upload(),
+        data={"job_text": "Requirements:\nPostgreSQL and Kubernetes"},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()["result"]
+    assert result["match_score"] == 50
+    assert result["matched_skills"] == ["PostgreSQL"]
+    assert result["missing_skills"] == ["Kubernetes"]
+    assert result["resume_rewrite"] == ""

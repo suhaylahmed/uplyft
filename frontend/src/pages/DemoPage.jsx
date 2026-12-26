@@ -2,8 +2,48 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import Logo from '../components/Logo';
-import { SampleEvidence, sampleResume } from '../components/Hero';
 import { saveResumePdf } from '../api/analyze';
+
+const sampleResume = [
+    'Maya Chen',
+    'Software Engineering Student',
+    '',
+    'EDUCATION',
+    'BSc Computer Science — Expected 2027',
+    '',
+    'PROJECTS',
+    'Campus Club Dashboard',
+    '• Built a dashboard for campus club events and wrote PostgreSQL queries for attendance reports.',
+    '',
+    'SKILLS',
+    'Python, PostgreSQL, Git',
+].join('\n');
+
+function SampleEvidence() {
+    return (
+        <div className="border border-[#cad8e5] bg-white p-6 shadow-[8px_8px_0_#dce9f4] sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce6ee] pb-4">
+                <p className="font-semibold text-[#17304b]">Data Engineering Intern</p>
+                <span className="font-mono text-xs text-[#4e667c]">Fictional example</span>
+            </div>
+            <div className="space-y-5 pt-5">
+                <div>
+                    <p className="mb-1 text-sm font-semibold text-[#17304b]">Job requirement</p>
+                    <p className="text-sm leading-6 text-[#435c72]">“Use SQL and PostgreSQL to build reports from structured data.”</p>
+                </div>
+                <div>
+                    <p className="mb-1 text-sm font-semibold text-[#17304b]">Evidence in the resume</p>
+                    <p className="text-sm leading-6 text-[#435c72]">“Wrote Postgres queries for campus club attendance reports.”</p>
+                </div>
+                <div className="border-l-2 border-[#2563b8] bg-[#eff5fb] p-4">
+                    <p className="mb-1 text-sm font-semibold text-[#194982]">Suggested edit</p>
+                    <p className="text-sm leading-6 text-[#17304b]">Wrote <strong>PostgreSQL queries</strong> for campus club attendance reports.</p>
+                </div>
+                <p className="border-t border-[#dce6ee] pt-4 text-sm text-[#435c72]"><strong className="text-[#17304b]">Still a gap</strong> · Kubernetes</p>
+            </div>
+        </div>
+    );
+}
 
 export default function DemoPage() {
     const [busy, setBusy] = useState(false);

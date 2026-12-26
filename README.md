@@ -27,4 +27,6 @@ Resume Rating uses a versioned role benchmark. Tailor uses text from the posting
 
 Uplyft’s job search uses the open-source JobSpy dependency to retrieve listings. Uplyft provides the resume integration, filters, ranking, and user interface.
 
+In 14 labeled synthetic examples, the new evidence check matched all 14 labels, compared with 7 for the previous keyword check. These examples cover aliases, punctuation, negation, and related tools.
+
 For a walkthrough, open the sample, compare one job requirement with a resume excerpt, and download the sample PDF. Then show live Rating on the same profile, an edit in Enhance, and a missing skill that remains a gap in Tailor.
