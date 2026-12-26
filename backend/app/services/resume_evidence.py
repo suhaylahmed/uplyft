@@ -77,6 +77,20 @@ _DISPLAY = {
     "nosql": "NoSQL", "postgresql": "PostgreSQL", "r": "R", "react": "React",
     "sql": "SQL", "typescript": "TypeScript", "yaml": "YAML", "rest api": "REST API",
 }
+# How a name is written when the benchmark or posting only gives it in lowercase.
+_CASING = {name.casefold(): name for name in (
+    "Amazon Web Services", "AWS", "Angular", "Apache Kafka", "Apache Spark", "Azure", "CSS",
+    "Django", "Elasticsearch", "Excel", "Express.js", "FastAPI", "Flask", "GCP", "GitHub Actions",
+    "GitLab CI", "Google Cloud Platform", "GraphQL", "HTML", "Jenkins", "Kafka", "Microsoft Azure",
+    "Microsoft Excel", "MongoDB", "Next.js", "Node.js", "Objective-C", "Power BI", "Python",
+    "RabbitMQ", "React Native", "Redis", "Ruby on Rails", "Rust", "Sass", "SEO", "Spark",
+    "Spring Boot", "Swift", "Terraform", "Vue.js",
+)}
+# These count as evidence of a skill but name something else, so they are never swapped for it.
+_RELATED_ONLY = {
+    "angularjs", "cloud functions", "express", "kanban", "lambda", "next", "rest endpoint",
+    "rest endpoints", "scrum", "scss", "spring", "swiftui",
+}
 _NEGATED = re.compile(
     r"\b(?:no\b|not\b|never\b|without\b|lack(?:s|ing)?\b|haven['’]t\b|don['’]t\b)[^.;:!?]{0,60}$",
     re.IGNORECASE,
@@ -241,6 +255,23 @@ def reflow_wrapped_lines(resume: str) -> str:
     return "\n".join(lines)
 
 
+def _spelling_for(found: str, keyword: str) -> str | None:
+    """Write the keyword the way a resume should show it, or None if the swap would do harm."""
+    if " ".join(found.casefold().split()) in _RELATED_ONLY:
+        return None
+    name = _CASING.get(keyword.casefold(), keyword)
+    if found.casefold().split()[-1] == name.casefold().split()[-1] + "s":
+        return None  # "REST APIs" already names the skill; dropping the plural breaks the sentence.
+    if name != name.casefold() or found == found.casefold():
+        return name
+    letters = [char for char in found if char.isalnum()]
+    if "".join(letters).casefold() != "".join(filter(str.isalnum, name)).casefold():
+        return None
+    # Same word, spaced or punctuated differently: keep the candidate's capitals.
+    source = iter(letters)
+    return "".join(next(source) if char.isalnum() else char for char in name)
+
+
 def keyword_edits(
     resume: str, requirements: list[KeywordEvidence], selected: list[str],
     confirmed_examples: dict[str, str],
@@ -268,8 +299,9 @@ def keyword_edits(
             edit = next((item for item in edits if item.line_index == index), None)
             current = edit.after if edit else line
             match = _mention(current, row.id)
-            if match and match.group().casefold() != row.keyword.casefold():
-                replacement = current[:match.start()] + row.keyword + current[match.end():]
+            spelling = _spelling_for(match.group(), row.keyword) if match else None
+            if spelling and match.group().casefold() != row.keyword.casefold():
+                replacement = current[:match.start()] + spelling + current[match.end():]
                 if edit:
                     edit.after = replacement
                     edit.keyword_ids.append(row.id)

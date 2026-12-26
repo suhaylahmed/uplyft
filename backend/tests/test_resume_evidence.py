@@ -80,6 +80,29 @@ def test_benchmark_does_not_score_unrelated_or_duplicate_terms():
     assert [bool(row.evidence) for row in rows] == [False, True]
 
 
+@pytest.mark.parametrize("keyword,line,expected", [
+    # The benchmark lists names in lowercase; the resume must not lose its capitals.
+    ("spring boot", "ProjectName2|SpringBoot,Express.js,jQuery", "ProjectName2|Spring Boot,Express.js,jQuery"),
+    ("mongodb", "Stored events in Mongo", "Stored events in MongoDB"),
+    ("react", "ProjectName1|React.js,Angular", "ProjectName1|React,Angular"),
+    # A name we have no casing for keeps the candidate's own capitals.
+    ("micro services", "Built MicroServices", "Built Micro Services"),
+    # Plain lowercase words may be normalized; a capitalized one is left alone.
+    ("scikit-learn", "Trained models with sklearn", "Trained models with scikit-learn"),
+    ("machine learning", "Python, ML, SQL", None),
+    # Related tools are evidence, but swapping the name would change the fact.
+    ("spring boot", "Built a service with Spring", None),
+    ("agile", "Ran a Kanban board", None),
+    ("rest api", "Responsible for building RESTful APIs in Python", None),
+    ("angular", "Maintained an AngularJS app", None),
+])
+def test_keyword_edits_keep_names_and_capitals(keyword, line, expected):
+    rows = benchmark_evidence(line, [(keyword, "High", "")], "test benchmark")
+    assert rows[0].evidence == line
+    edits = keyword_edits(line, rows, [keyword], {})
+    assert [edit.after for edit in edits] == ([expected] if expected else [])
+
+
 def test_wording_review_rejects_new_metrics_tools_and_credentials():
     original = {2: "• Built tests for the API.", 5: "• Wrote 3 Python scripts for the team."}
     response = {"edits": [

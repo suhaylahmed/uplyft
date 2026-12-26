@@ -31,6 +31,7 @@ const EnhanceResume = ({ initialResumeFile }) => {
     const setJobsForYouFile = useAppStore((state) => state.setJobsForYouFile);
     const setJobsForYouData = useAppStore((state) => state.setJobsForYouData);
     const [acceptedResume, setAcceptedResume] = useState('');
+    const [undecidedEdits, setUndecidedEdits] = useState(0);
     const finalResume = () => acceptedResume || originalText;
 
     // State
@@ -301,7 +302,7 @@ const EnhanceResume = ({ initialResumeFile }) => {
                     </div>
                     <div className="p-4 max-h-[600px] overflow-y-auto">
                         <pre className="whitespace-pre-wrap text-sm text-[var(--text-primary)] font-sans leading-relaxed">
-                            {results.enhancedResume}
+                            {finalResume()}
                         </pre>
                     </div>
                 </div>
@@ -1092,6 +1093,7 @@ const EnhanceResume = ({ initialResumeFile }) => {
                                 edits={results.edits}
                                 notice={results.notice}
                                 onApply={setAcceptedResume}
+                                onUndecided={setUndecidedEdits}
                                 showDownload={false}
                             />
                         )}
@@ -1112,9 +1114,9 @@ const EnhanceResume = ({ initialResumeFile }) => {
                                 </button>
                             </div>
 
-                            {results.edits?.length > 0 && finalResume() === originalText && (
+                            {undecidedEdits > 0 && (
                                 <p role="status" className="mb-4 text-sm text-amber-700">
-                                    You haven't accepted any edits yet, so downloads and job search will use your original text. Accept the edits you want above.
+                                    {undecidedEdits === 1 ? '1 edit still needs' : `${undecidedEdits} edits still need`} your answer above. Downloads and job search leave out edits you haven't accepted.
                                 </p>
                             )}
 
