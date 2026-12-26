@@ -43,6 +43,7 @@ const DemoSection = ({ initialResumeFile, initialJobText, isLocked = false, lock
     const [toast, setToast] = useState(null);
     const [savedResumeId, setSavedResumeId] = useState(null);
     const hasAutoAnalyzed = useRef(false);
+    const editReviewRef = useRef(null);
     const [interviewTab, setInterviewTab] = useState('questions');
     const [starrStrategies, setStarrStrategies] = useState(null);
     const [starrLoading, setStarrLoading] = useState(false);
@@ -181,18 +182,14 @@ const DemoSection = ({ initialResumeFile, initialJobText, isLocked = false, lock
         setToast(null);
 
         try {
-            let resumeTextContent = '';
-            if (sourceFile.type === 'application/pdf') {
-                resumeTextContent = await parseResumePDF(sourceFile);
-            } else {
-                resumeTextContent = await parseResumeDOCX(sourceFile);
+            // This only fills the parsing panel. The server reads the file itself.
+            try {
+                const parseInBrowser = sourceFile.type === 'application/pdf' ? parseResumePDF : parseResumeDOCX;
+                setResumeBullets(analyzeResumeContent(await parseInBrowser(sourceFile)));
+                setJobBullets(analyzeJobContent(posting));
+            } catch (parseError) {
+                console.warn('Parsing preview unavailable:', parseError);
             }
-
-            const resumeParsed = analyzeResumeContent(resumeTextContent);
-            setResumeBullets(resumeParsed);
-
-            const jobParsed = analyzeJobContent(posting);
-            setJobBullets(jobParsed);
 
             const { data: apiResponse, warning } = await analyzeResumeJob(sourceFile, '', posting);
             if (warning) {
@@ -200,6 +197,7 @@ const DemoSection = ({ initialResumeFile, initialJobText, isLocked = false, lock
             }
 
             const backendResult = apiResponse.result || apiResponse;
+            if (backendResult?.notice) setToast({ message: backendResult.notice, type: 'warning' });
 
             // Store saved resume ID if returned
             if (apiResponse.saved_resume_id) {
@@ -237,7 +235,7 @@ const DemoSection = ({ initialResumeFile, initialJobText, isLocked = false, lock
             setShowResults(true);
             setTailorResumeResults(phase1Data);
             setTailorResumeShowResults(true);
-            if (phase1Data.missingSkills.length && categories.length) setShowSkillModal(true);
+            setShowSkillModal(true);
         } catch (err) {
             console.error('Analysis error:', err);
             const errorMessage = err.message || err.originalError?.response?.data?.detail || 'Please try again.';
@@ -248,7 +246,7 @@ const DemoSection = ({ initialResumeFile, initialJobText, isLocked = false, lock
     };
 
     const handleTailorWithKeywords = async ({ selectedKeywords, enhancementMode, examples }) => {
-        if (isLocked || !resumeFile || !jobText || !selectedKeywords.length) return;
+        if (isLocked || !resumeFile || !jobText) return;
         const original = phase1Results || results;
         setIsTailoring(true);
         setShowSkillModal(false);
@@ -256,11 +254,17 @@ const DemoSection = ({ initialResumeFile, initialJobText, isLocked = false, lock
             const { data } = await tailorWithKeywords(resumeFile, jobText, selectedKeywords, examples, enhancementMode);
             const reviewed = {
                 ...original,
+                // Edits point at lines of this text, so keep the two together.
+                originalResume: data.result?.original_resume || original.originalResume,
                 edits: data.result?.edits || [],
-                notice: data.result?.keywords_skipped?.map((term) => `${term.keyword}: ${term.reason}`).join(' '),
+                notice: [
+                    data.result?.notice,
+                    ...(data.result?.keywords_skipped || []).map((term) => `${term.keyword}: ${term.reason}`),
+                ].filter(Boolean).join(' '),
             };
             setResults(reviewed);
             setTailorResumeResults(reviewed);
+            setTimeout(() => editReviewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
         } catch (error) {
             setToast({ message: error.message || 'Could not prepare the edits.', type: 'error' });
         } finally {
@@ -278,7 +282,6 @@ const DemoSection = ({ initialResumeFile, initialJobText, isLocked = false, lock
                 isOpen={showSkillModal}
                 onClose={() => setShowSkillModal(false)}
                 keywordCategories={keywordCategories}
-                missingSkills={(phase1Results || results)?.missingSkills || []}
                 requirements={(phase1Results || results)?.requirements || []}
                 onSubmit={handleTailorWithKeywords}
                 onAutoSelect={handleAutoSelectKeywords}
@@ -449,9 +452,9 @@ const DemoSection = ({ initialResumeFile, initialJobText, isLocked = false, lock
                         {/* Match Score */}
                         <div className="bg-[var(--bg-secondary)] rounded-2xl border border-[var(--border-subtle)] p-8">
                             <MatchScore score={results.matchScore} />
-                            {results.requirements?.length > 0 && (
+                            {results.originalResume && (
                                 <button type="button" className="mt-3 text-sm font-semibold text-[#2563b8] hover:underline" onClick={() => {
-                                    if (!keywordCategories.length) {
+                                    if (!keywordCategories.length && results.requirements?.length) {
                                         setKeywordCategories([{ category: 'posting', display_name: 'Job posting', keywords: results.requirements.map((term) => term.keyword) }]);
                                     }
                                     setShowSkillModal(true);
@@ -494,7 +497,7 @@ const DemoSection = ({ initialResumeFile, initialJobText, isLocked = false, lock
                         )}
 
                         {/* Resume & Cover Letter */}
-                        <div className="grid lg:grid-cols-2 gap-6">
+                        <div ref={editReviewRef} className="grid lg:grid-cols-2 gap-6 scroll-mt-24">
                             {results.originalResume && (
                                 <ResumeEditReview
                                     original={results.originalResume}

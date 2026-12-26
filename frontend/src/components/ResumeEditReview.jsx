@@ -75,6 +75,17 @@ export default function ResumeEditReview({ original, edits = NO_EDITS, requireme
             {notice && <p role="status" className="text-sm text-[var(--text-secondary)]">{notice}</p>}
             {requirements?.length > 0 && <Coverage requirements={requirements} accepted={acceptedEdits} />}
             {edits.length === 0 && <p className="text-sm text-[var(--text-secondary)]">There are no proposed edits to apply. You can still download the original text as a PDF.</p>}
+            {edits.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p aria-live="polite" className="text-sm text-[var(--text-secondary)]">
+                        {acceptedEdits.length} of {edits.length} accepted. Only accepted edits go into your resume.
+                    </p>
+                    <button type="button" className="text-sm font-semibold text-[#2563b8] hover:underline"
+                        onClick={() => setAllowed(new Set(acceptedEdits.length === edits.length ? [] : edits.map((edit) => edit.id)))}>
+                        {acceptedEdits.length === edits.length ? 'Clear all' : 'Accept all'}
+                    </button>
+                </div>
+            )}
             {edits.map((edit) => (
                 <article key={edit.id} className="space-y-3 border-t border-[var(--border-subtle)] pt-4 text-sm">
                     <div className="grid gap-3 sm:grid-cols-2">

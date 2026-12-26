@@ -179,6 +179,7 @@ class MatchResult(BaseModel):
     )
     requirements: List[KeywordEvidence] = Field(default_factory=list)
     original_resume: str = ""
+    notice: str = ""
     matched_skills: List[str] = Field(
         default_factory=list,
         description="Skills from resume that match job requirements",
@@ -1126,6 +1127,7 @@ class ProjectEnhancement(BaseModel):
 class TailorWithKeywordsResult(BaseModel):
     """Result of Phase 2 keyword injection."""
     original_resume: str = ""
+    notice: str = ""
     edits: List[ResumeEdit] = Field(default_factory=list)
     requirements: List[KeywordEvidence] = Field(default_factory=list)
     tailored_resume: str = Field(description="Resume with the proposed edits applied")

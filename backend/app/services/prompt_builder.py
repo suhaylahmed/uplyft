@@ -1827,12 +1827,11 @@ C) Compute the DIFF:
    - Rank gaps by impact: skills mentioned multiple times or in "required" sections rank highest
 
 MINIMUM COUNT REQUIREMENTS:
-- gap_analysis.skills: 12-30 items
-- gap_analysis.certifications: 8-15 items
-- gap_analysis.projects: 6-12 items
-- gap_analysis.resources: 10-20 items
-- ats_keywords: 10-25 items (plain strings only)
-- interview_questions: 5-7 items
+- gap_analysis.skills: 5-10 items
+- gap_analysis.certifications: 3-5 items
+- gap_analysis.projects: 3-4 items
+- gap_analysis.resources: 5-8 items
+- ats_keywords: 10-15 items (plain strings only)
 
 RESOURCE CREDIBILITY RULES:
 - Only suggest resources from official documentation, established platforms (Coursera, edX, Pluralsight, Kaggle, Udacity, DeepLearning.AI), or well-known open-source docs
@@ -1895,17 +1894,7 @@ Return this JSON structure:
       }}
     ]
   }},
-  "ats_keywords": ["<keyword1>", "<keyword2>", "<keyword3>"],
-  "resume_rewrite": "<complete tailored resume text with improved bullets and incorporated keywords>",
-  "cover_letter": "<professional cover letter addressing job requirements>",
-  "interview_questions": [
-    {{
-      "question": "<interview question>",
-      "category": "<Technical|Behavioral|System Design|Domain>",
-      "skill": "<skill being assessed>",
-      "guidance": "<how to answer effectively>"
-    }}
-  ]
+  "ats_keywords": ["<keyword1>", "<keyword2>", "<keyword3>"]
 }}
 
 ORDERING RULES:
@@ -1917,6 +1906,39 @@ ORDERING RULES:
 Return ONLY the JSON object, no additional text."""
 
         return prompt
+
+    @staticmethod
+    def build_application_prompt(resume_text: str, job_description: str) -> str:
+        """Build the prompt for the cover letter and interview questions."""
+        return f"""{_INJECTION_GUARD}Write a cover letter and interview questions for this candidate and job.
+Return ONLY valid JSON.
+
+[USER_RESUME_START]
+{_sanitize_for_llm(resume_text)}
+[USER_RESUME_END]
+
+[JOB_DESCRIPTION_START]
+{_truncate(job_description)}
+[JOB_DESCRIPTION_END]
+
+COVER LETTER RULES:
+- 180-260 words in 3-4 short paragraphs, starting "Dear Hiring Team," unless the posting names a person.
+- Connect specific work in the resume to what the posting asks for. Name the role and company when given.
+- State only facts from the resume. Never claim a skill, tool, metric or credential it does not contain.
+- Keep the resume's level of responsibility. "Responsible for", "helped" and "worked on" never become owned,
+  ownership, led, managed or drove, and shared work stays shared.
+- End with "Sincerely," and the candidate's name. No contact details and no placeholders in brackets.
+
+INTERVIEW QUESTION RULES:
+- 5-7 questions this employer is likely to ask, based on the posting.
+
+Return this JSON structure:
+{{
+  "cover_letter": "<letter with paragraphs separated by blank lines>",
+  "interview_questions": [
+    {{"question": "<question>", "category": "<Technical|Behavioral|System Design|Domain>", "skill": "<skill assessed>"}}
+  ]
+}}"""
 
     @staticmethod
     def build_jd_keyword_injection_prompt(

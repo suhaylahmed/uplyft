@@ -34,7 +34,7 @@ from app.schemas.models import (
 from app.services.skill_validator import categorize_keywords
 from app.services.resume_evidence import (
     apply_edits, canonical_skill, find_skill_evidence, job_requirements, keyword_edits,
-    propose_wording_edits, requirement_score,
+    reflow_wrapped_lines, requirement_score, tailor_edits,
 )
 from app.services.resume_parser import ResumeParser
 from app.services.job_scraper import JobScraper
@@ -144,7 +144,7 @@ async def analyze_resume_job(
         # Parse resume
         resume_parser = ResumeParser()
         file_content = await resume_file.read()
-        resume_text = resume_parser.parse(file_content, resume_file.filename)
+        resume_text = reflow_wrapped_lines(resume_parser.parse(file_content, resume_file.filename))
 
         # Get job description
         job_title = None
@@ -164,23 +164,30 @@ async def analyze_resume_job(
         # Perform matching analysis
         matcher = MatcherService()
         try:
-            result = await asyncio.wait_for(matcher.analyze(resume_text, job_description), timeout=24)
+            result = await asyncio.wait_for(matcher.analyze(resume_text, job_description), timeout=40)
         except Exception as error:
             logger.warning("Optional job analysis unavailable: %s", type(error).__name__)
             result = MatchResult(
                 match_score=0, gap_analysis=GapAnalysis(), resume_rewrite="", cover_letter="",
             )
+        if not result.cover_letter or not result.gap_analysis.skills:
+            result.notice = "Some AI suggestions are temporarily unavailable. You can still tailor your resume."
         requirements = job_requirements(job_description, resume_text)
+        # One or two known terms say little about a posting, so prefer the model's reading of it there.
+        few_terms = len(requirements) < 3 and bool(result.matched_skills or result.missing_skills)
+        if few_terms:
+            requirements = job_requirements(job_description, resume_text, result.missing_skills)
         result.requirements = requirements
         result.original_resume = resume_text
-        result.match_score = requirement_score(requirements)
-        result.matched_skills = [term.keyword for term in requirements if term.evidence]
-        result.missing_skills = [term.keyword for term in requirements if not term.evidence]
-        result.ats_keywords = [term.keyword for term in requirements]
-        missing_ids = {term.id for term in requirements if not term.evidence}
-        result.gap_analysis.skills = [
-            skill for skill in result.gap_analysis.skills if canonical_skill(skill.skill) in missing_ids
-        ]
+        if not few_terms:
+            result.match_score = requirement_score(requirements)
+            result.matched_skills = [term.keyword for term in requirements if term.evidence]
+            result.missing_skills = [term.keyword for term in requirements if not term.evidence]
+            result.ats_keywords = [term.keyword for term in requirements]
+            missing_ids = {term.id for term in requirements if not term.evidence}
+            result.gap_analysis.skills = [
+                skill for skill in result.gap_analysis.skills if canonical_skill(skill.skill) in missing_ids
+            ]
         result.resume_rewrite = ""
 
         # If user is authenticated, save analysis and log activity
@@ -236,7 +243,8 @@ async def analyze_resume_job(
 
         # Categorize missing skills for frontend skill selection popup
         keyword_cats = None
-        if result.missing_skills:
+        missing_terms = [term.keyword for term in requirements if not term.evidence]
+        if missing_terms:
             category_display_names = {
                 "technical_skills": "Technical Skills",
                 "frameworks_libraries": "Frameworks & Libraries",
@@ -245,7 +253,7 @@ async def analyze_resume_job(
                 "methodologies": "Methodologies",
                 "other": "Other",
             }
-            raw_categories = categorize_keywords(result.missing_skills)
+            raw_categories = categorize_keywords(missing_terms)
             keyword_cats = [
                 {
                     "category": cat_key,
@@ -753,20 +761,29 @@ async def tailor_with_keywords(
             raise ValueError("Select keywords from the job posting.")
         if not isinstance(confirmed, dict) or not all(isinstance(value, str) for value in confirmed.values()):
             raise ValueError("Provide a short example for each confirmed skill.")
-        resume_text = ResumeParser().parse(await resume_file.read(), resume_file.filename)
+        if not selected and enhancement_mode != "full":
+            raise ValueError("Select at least one keyword, or choose Full Enhancement.")
+        resume_text = reflow_wrapped_lines(
+            ResumeParser().parse(await resume_file.read(), resume_file.filename)
+        )
     except (ValueError, TypeError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
-    requirements = job_requirements(job_description, resume_text)
-    selected_ids = {canonical_skill(term) for term in selected[:60]}
-    edits = keyword_edits(resume_text, requirements, list(selected_ids), confirmed)
+    selected = selected[:60]
+    requirements = job_requirements(job_description, resume_text, selected)
+    selected_ids = {canonical_skill(term) for term in selected}
+    # A full rewrite also uses the posting's name for every skill the resume already shows.
+    supported_ids = {row.id for row in requirements if row.evidence} if enhancement_mode == "full" else set()
+    edits = keyword_edits(resume_text, requirements, list(selected_ids | supported_ids), confirmed)
+    notice = ""
     if enhancement_mode == "full":
         try:
-            edits.extend(await propose_wording_edits(resume_text, {edit.line_index for edit in edits}))
+            edits = await tailor_edits(resume_text, job_description, requirements, edits)
         except Exception as error:
             logger.warning("Optional Tailor wording review unavailable: %s", type(error).__name__)
+            notice = "AI rewrites are temporarily unavailable. Please try again in a moment."
     tailored_resume = apply_edits(resume_text, edits)
-    final_requirements = job_requirements(job_description, tailored_resume)
+    final_requirements = job_requirements(job_description, tailored_resume, selected)
     new_ids = {row.id for row in requirements if not row.evidence}
     added = [
         KeywordAddedDetail(keyword=row.keyword, location="Additional experience", context=row.evidence or "")
@@ -785,7 +802,7 @@ async def tailor_with_keywords(
         except InsufficientCreditsError:
             pass
     return TailorWithKeywordsResponse(result=TailorWithKeywordsResult(
-        original_resume=resume_text, edits=edits, requirements=requirements,
+        original_resume=resume_text, notice=notice, edits=edits, requirements=requirements,
         tailored_resume=tailored_resume, keywords_added=added, keywords_skipped=skipped,
         estimated_new_match_score=requirement_score(final_requirements),
         improvements_summary=f"{len(edits)} proposed resume edits.",

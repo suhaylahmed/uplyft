@@ -153,31 +153,42 @@ def _detect_column_boundary(words, page_width):
     if gap_width < page_width * 0.05:
         return None
 
+    # Short lines leave the right of a single-column page sparse. Only split when more
+    # rows have a gutter at the boundary than have a sentence running across it.
+    split_rows = crossing_rows = 0
+    for row in _group_rows(words):
+        left = [w["x1"] for w in row if w["x0"] < best_gap_center]
+        right = [w["x0"] for w in row if w["x0"] >= best_gap_center]
+        if left and max(left) > best_gap_center:
+            crossing_rows += 1
+        elif right and (not left or min(right) - max(left) >= 12):
+            split_rows += 1
+        elif right:
+            crossing_rows += 1
+    if split_rows < 3 or split_rows <= crossing_rows:
+        return None
+
     return best_gap_center
 
 
-def _extract_lines_from_words(words, y_tolerance=5):
-    """Group words into lines by Y-coordinate proximity."""
-    if not words:
-        return []
-    words_sorted = sorted(words, key=lambda w: (w["top"], w["x0"]))
-    result_lines = []
-    current_line = []
-    last_top = None
-    for word in words_sorted:
-        if last_top is None:
-            current_line.append(word["text"])
-            last_top = word["top"]
-        elif abs(word["top"] - last_top) < y_tolerance:
-            current_line.append(word["text"])
+def _group_rows(words, y_tolerance=5):
+    """Group words that share a baseline, reading each row left to right."""
+    rows = []
+    for word in sorted(words, key=lambda w: (w["top"], w["x0"])):
+        if rows and abs(word["top"] - rows[-1][0]["top"]) < y_tolerance:
+            rows[-1].append(word)
         else:
-            if current_line:
-                result_lines.append(" ".join(current_line))
-            current_line = [word["text"]]
-            last_top = word["top"]
-    if current_line:
-        result_lines.append(" ".join(current_line))
-    return result_lines
+            rows.append([word])
+    # A bullet or date can sit slightly off the baseline, so order by x within the row.
+    return [sorted(row, key=lambda w: w["x0"]) for row in rows]
+
+
+def _extract_lines_from_words(words, y_tolerance=5):
+    """Join the words of each row into a line of text."""
+    lines = [" ".join(word["text"] for word in row) for row in _group_rows(words, y_tolerance)]
+    # Fonts without a Unicode map expose their bullet glyph as "(cid:N)".
+    lines = [re.sub(r"^\(cid:\d+\)\s*", "- ", line) for line in lines]
+    return [re.sub(r"\s*\(cid:\d+\)", "", line) for line in lines]
 
 
 def extract_text_from_pdf(file_content: bytes) -> str:
@@ -222,6 +233,21 @@ def extract_text_from_pdf(file_content: bytes) -> str:
     return "\n".join(lines)
 
 
+def _docx_line(paragraph) -> str:
+    """Return paragraph text, restoring the bullet that Word keeps in formatting."""
+    text = paragraph.text.strip()
+    style = (paragraph.style.name or "") if paragraph.style is not None else ""
+    properties = paragraph._p.pPr
+    numbering = properties.numPr if properties is not None else None
+    if numbering is not None and numbering.numId is not None:
+        is_list = numbering.numId.val != 0  # Zero means the numbering was removed.
+    else:  # "List Paragraph" on its own is only an indent.
+        is_list = style.startswith(("List Bullet", "List Number"))
+    if text and is_list and not style.startswith("Heading") and not re.match(r"[-•●▪–]\s", text):
+        return f"- {text}"
+    return text
+
+
 def extract_text_from_docx(file_content: bytes) -> str:
     """
     Extract text from DOCX file.
@@ -241,7 +267,7 @@ def extract_text_from_docx(file_content: bytes) -> str:
     
     # Extract paragraphs
     for paragraph in doc.paragraphs:
-        text = paragraph.text.strip()
+        text = _docx_line(paragraph)
         if text:
             lines.append(text)
     
@@ -249,9 +275,7 @@ def extract_text_from_docx(file_content: bytes) -> str:
     for table in doc.tables:
         for row in table.rows:
             for cell in row.cells:
-                text = cell.text.strip()
-                if text:
-                    lines.append(text)
+                lines.extend(filter(None, map(_docx_line, cell.paragraphs)))
     
     return "\n".join(lines)
 

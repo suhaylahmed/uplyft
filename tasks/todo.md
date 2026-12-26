@@ -57,3 +57,16 @@ Simulated 220 ms (US West) and 60 ms (Singapore) round trips to the database:
 ## Review
 - Chromium run of all 8 templates, the job search handoff and the Resume Builder export; PDFs checked by eye
 - Backend suite: same 30 failures and 1 collection error as before the change; 3 new tests pass
+
+# Tailor to JD barely changed the resume (2026-12-26)
+
+- [x] Analysis always hit its 24s limit (needs 25-32s; same timeout in the prod logs), so cover letters and interview questions were blank. It now runs as two parallel calls without the unused resume rewrite, and keeps whichever succeeds
+- [x] Rewrites never saw the posting, and any changed word was thrown out. They now use the posting, then pass fact checks in code (numbers, tools, names, seniority, scale) and a second AI check, with one retry
+- [x] Parser: Word bullets were lost, wrapped PDF lines were edited in halves, bullet glyphs landed at the end of a line, and sparse single-column pages were split into two columns
+- [x] PDF export cut every line at 100 characters; it now wraps and handles non-Latin names
+- [x] Page: non-technical postings had no way to tailor. Full Enhancement is the default and needs no keyword, there is an Accept all button, and a failed AI call says so
+
+## Review
+- Live runs on 8 resume and posting pairs (PDF, Word, two-column, no bullets; engineering, marketing, nursing, the demo resume), plus Chromium runs from upload to the exported PDF
+- Backend suite: no new failures against `main`; new tests in `backend/tests/test_tailor_to_jd.py`
+- "Keywords & Grammar Only" still changes skill names only. Enhance keeps its stricter word check

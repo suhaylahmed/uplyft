@@ -3,6 +3,8 @@ Enhanced Matcher service - orchestrates resume-job analysis using OpenAI
 with structured gap detection and catalog enrichment.
 """
 
+import asyncio
+import logging
 from typing import Dict, Any, List, Optional
 
 from app.services.openai_client import OpenAIClient
@@ -26,6 +28,11 @@ from app.services.enhanced_gap_analyzer import (
 from app.services.skill_validator import validate_missing_skills, categorize_keywords
 from app.schemas.models import MatchResult, GapAnalysis
 
+logger = logging.getLogger(__name__)
+
+# Each analysis call takes 10-20s. A rare slow one should not hold up the rest of the result.
+CALL_TIMEOUT_SECONDS = 30
+
 
 class MatcherService:
     """Service for matching resumes against job postings with enhanced gap analysis"""
@@ -46,18 +53,31 @@ class MatcherService:
         Returns:
             MatchResult with analysis and enriched recommendations
         """
-        # Build prompt
-        prompt = self.prompt_builder.build_matching_prompt(resume_text, job_text)
+        # The gap analysis and the application material are independent, so run them
+        # together and keep whichever succeeds.
+        async def call(prompt: str) -> Dict[str, Any]:
+            response = await asyncio.wait_for(self.llm_client.generate(prompt), CALL_TIMEOUT_SECONDS)
+            if not isinstance(response, dict):
+                raise ValueError("Invalid response format from LLM")
+            return response
 
-        # Call LLM
-        response = await self.llm_client.generate(prompt)
-
-        # Validate response has required fields
-        if not isinstance(response, dict):
-            raise ValueError("Invalid response format from LLM")
-
-        if "match_score" not in response:
-            raise ValueError("LLM response missing 'match_score' field")
+        gaps, application = await asyncio.gather(
+            call(self.prompt_builder.build_matching_prompt(resume_text, job_text)),
+            call(self.prompt_builder.build_application_prompt(resume_text, job_text)),
+            return_exceptions=True,
+        )
+        for name, outcome in (("gap analysis", gaps), ("cover letter", application)):
+            if isinstance(outcome, BaseException):
+                logger.warning("Tailor %s unavailable: %s", name, type(outcome).__name__)
+        if isinstance(gaps, BaseException) and isinstance(application, BaseException):
+            raise gaps
+        response = {"match_score": 0}
+        if not isinstance(gaps, BaseException):
+            response.update(gaps)
+        if not isinstance(application, BaseException):
+            for key in ("cover_letter", "interview_questions"):
+                response[key] = application.get(key) or response.get(key) or ""
+            response["interview_questions"] = response["interview_questions"] or []
 
         # Parse and enrich response
         result = self._parse_response(response, resume_text, job_text)

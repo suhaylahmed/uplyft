@@ -12,7 +12,6 @@ const SkillSelectionModal = ({
     isOpen,
     onClose,
     keywordCategories = [],
-    missingSkills = [],
     requirements = [],
     onSubmit,
     onAutoSelect,
@@ -21,14 +20,14 @@ const SkillSelectionModal = ({
 }) => {
     const [selectedKeywords, setSelectedKeywords] = useState(new Set());
     const [examples, setExamples] = useState({});
-    const [enhancementMode, setEnhancementMode] = useState('keywords_grammar');
+    const [enhancementMode, setEnhancementMode] = useState('full');
 
     // Reset selections when modal opens with new data
     useEffect(() => {
         if (isOpen) {
             setSelectedKeywords(new Set());
             setExamples({});
-            setEnhancementMode('keywords_grammar');
+            setEnhancementMode('full');
         }
     }, [isOpen]);
 
@@ -80,7 +79,7 @@ const SkillSelectionModal = ({
     const allCategorySelected = (keywords) =>
         keywords.every((kw) => selectedKeywords.has(kw));
 
-    const totalMissing = missingSkills.length;
+    const totalMissing = requirements.filter((term) => !term.evidence).length;
     const totalSelected = selectedKeywords.size;
 
     return (
@@ -104,7 +103,7 @@ const SkillSelectionModal = ({
                                 Review Job Keywords
                             </h3>
                             <p className="text-sm text-[var(--text-muted)]">
-                                {totalMissing} keywords from the JD are missing from your resume
+                                {totalMissing === 1 ? '1 keyword from the JD is' : `${totalMissing} keywords from the JD are`} missing from your resume
                             </p>
                         </div>
                     </div>
@@ -183,7 +182,7 @@ const SkillSelectionModal = ({
 
                     {keywordCategories.length === 0 && (
                         <div className="text-center py-8 text-[var(--text-muted)]">
-                            <p>No missing keywords found — your resume already covers the key requirements!</p>
+                            <p>No specific skill keywords were found in this posting. Full Enhancement can still tailor your wording to it.</p>
                         </div>
                     )}
                 </div>
@@ -218,7 +217,7 @@ const SkillSelectionModal = ({
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-[var(--text-primary)]">Keywords & Grammar Only</p>
-                                <p className="text-xs text-[var(--text-muted)]">Preserves your voice, minimal changes</p>
+                                <p className="text-xs text-[var(--text-muted)]">Matches the posting's skill names, minimal changes</p>
                             </div>
                         </label>
                         <label
@@ -245,7 +244,7 @@ const SkillSelectionModal = ({
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-[var(--text-primary)]">Full Enhancement</p>
-                                <p className="text-xs text-[var(--text-muted)]">Suggested wording changes for existing bullets</p>
+                                <p className="text-xs text-[var(--text-muted)]">Rewrites your bullets around this job, using only your facts</p>
                             </div>
                         </label>
                     </div>
@@ -277,7 +276,7 @@ const SkillSelectionModal = ({
 
                     <button
                         onClick={handleSubmit}
-                        disabled={totalSelected === 0 || isSubmitting}
+                        disabled={isSubmitting || (totalSelected === 0 && enhancementMode !== 'full')}
                         className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#2563b8] text-white text-sm font-medium hover:bg-[#1d4f94] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
                     >
                         {isSubmitting ? (
@@ -288,7 +287,7 @@ const SkillSelectionModal = ({
                         ) : (
                             <>
                                 <Sparkles className="w-4 h-4" />
-                                Tailor My Resume ({totalSelected})
+                                Tailor My Resume{totalSelected > 0 && ` (${totalSelected})`}
                             </>
                         )}
                     </button>
