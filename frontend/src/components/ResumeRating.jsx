@@ -498,19 +498,66 @@ const ResumeRating = () => {
     const renderOverviewTab = () => (
         <div className="space-y-6">
             {/* Overall Score */}
-            <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-5 sm:p-7">
-                <h3 className="mb-1 text-2xl font-semibold text-primary">Resume review</h3>
-                <p className="text-sm text-secondary">{results.targetRole || results.marketTrends?.inferred_role || 'General review'} · Uplyft’s writing and document checks</p>
-                <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
-                    {results.suggestions?.slice(0, 3).map((item) => (
-                        <li key={item.action} className="py-3 text-sm">
-                            <strong className="text-primary">{item.action}</strong>
-                            {item.location && <p className="mt-1 text-secondary">{item.location}</p>}
-                        </li>
-                    ))}
-                </ul>
-                <p className="border-t border-[var(--border-subtle)] pt-3 text-sm text-secondary">Uplyft review score <strong className="text-primary">{results.overallScore}/100</strong></p>
-            </section>
+            <div className={`bg-[var(--bg-secondary)] rounded-2xl border border-borderLight p-8 transition-all duration-700 ${revealedSections.overallScore ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
+                <div className="flex flex-col md:flex-row items-center gap-8">
+                    <div className="relative">
+                        <svg className="transform -rotate-90 w-48 h-48">
+                            <circle cx="96" cy="96" r="90" stroke="#F0F0F0" strokeWidth="12" fill="none" />
+                            <circle
+                                cx="96"
+                                cy="96"
+                                r="90"
+                                stroke="url(#ratingGradient)"
+                                strokeWidth="12"
+                                fill="none"
+                                strokeDasharray={2 * Math.PI * 90}
+                                strokeDashoffset={2 * Math.PI * 90 - (results.overallScore / 100) * 2 * Math.PI * 90}
+                                strokeLinecap="round"
+                                className="transition-all duration-1000"
+                            />
+                            <defs>
+                                <linearGradient id="ratingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stopColor="#4a93db" />
+                                    <stop offset="100%" stopColor="#2563b8" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="text-center">
+                                <div className={`text-5xl font-bold ${getScoreColor(results.overallScore)}`}>
+                                    {results.overallScore}%
+                                </div>
+                                <div className="text-sm text-muted">Overall Score</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="flex-1 text-center md:text-left">
+                        <h3 className="text-2xl font-bold text-primary mb-2">
+                            {getScoreLabel(results.overallScore)}
+                        </h3>
+                        <p className="text-secondary mb-4">
+                            This review combines role benchmark coverage, writing quality, and how clearly you present your skills.
+                        </p>
+                        <div className="flex flex-wrap gap-2 justify-center md:justify-start">
+                            <span className={`px-3 py-1 rounded-full text-sm font-medium ${getScoreBg(results.overallScore)} text-white`}>
+                                {results.overallScore >= 80 ? 'Strong Draft' : results.overallScore >= 60 ? 'Needs Polish' : 'Major Updates Needed'}
+                            </span>
+                            {results.marketTrends?.inferred_role && (
+                                <span className="px-3 py-1 rounded-full text-sm font-medium bg-[var(--bg-elevated)] text-[#2563b8] flex items-center gap-1.5">
+                                    <Briefcase className="w-3.5 h-3.5" />
+                                    {results.marketTrends.inferred_role}
+                                </span>
+                            )}
+                            {results.marketTrends?.experience_level && (
+                                <span className="px-3 py-1 rounded-full text-sm font-medium bg-[var(--bg-elevated)] text-[#2563b8] flex items-center gap-1.5">
+                                    <Layers className="w-3.5 h-3.5" />
+                                    {results.marketTrends.experience_level}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             {/* Category Scores */}
             <div className={`grid md:grid-cols-2 ${results?.projectsEvaluation?.has_projects ? 'lg:grid-cols-3' : ''} gap-4 transition-all duration-700 ${revealedSections.categoryScores ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
@@ -757,26 +804,6 @@ const ResumeRating = () => {
     };
 
     const renderKeywordsTab = () => {
-        const evidence = results?.keywordsAnalysis?.evidence;
-        if (evidence?.length) {
-            return (
-                <section className="rounded-xl border border-[var(--border-subtle)] p-5 sm:p-7">
-                    <h3 className="text-xl font-semibold text-primary">Role benchmark evidence</h3>
-                    <p className="mb-4 mt-1 text-sm text-secondary">{evidence[0].source}</p>
-                    <ul className="divide-y divide-[var(--border-subtle)]">
-                        {evidence.map((row) => (
-                            <li key={row.id} className="py-3 text-sm">
-                                <div className="flex items-baseline gap-2">
-                                    <strong>{row.keyword}</strong>
-                                    <span className="text-secondary">{row.priority} · {row.evidence ? 'Evidence found' : 'Gap'}</span>
-                                </div>
-                                {row.evidence && <p className="mt-1 text-secondary">{row.evidence}</p>}
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            );
-        }
         const missingKeywords = results?.keywordsAnalysis?.missing || [];
         const inferredRole = results?.marketTrends?.inferred_role || '';
         const keywordPool = results?.keywordsAnalysis?.keyword_pool || '';
@@ -868,7 +895,7 @@ const ResumeRating = () => {
                         {emergingCount > 0 && <span className="px-2 py-1 rounded-md bg-[#eef7fb] text-[#4a93db] font-medium">Emerging ({emergingCount})</span>}
                     </div>
                     <p className="text-sm text-muted mb-4">
-                        These terms come from the selected role benchmark. Add a term only when your own work supports it.
+                        These terms come from the role benchmark. Include a term when your work supports it.
                     </p>
 
                     <div className="flex flex-wrap gap-2">
@@ -1451,10 +1478,30 @@ const ResumeRating = () => {
         );
     };
 
+    const renderBenchmarkEvidence = () => {
+        const rows = results?.keywordsAnalysis?.evidence;
+        if (!rows?.length) return null;
+        return (
+            <details className="mt-4 rounded-2xl border border-borderLight bg-[var(--bg-secondary)] p-6">
+                <summary className="cursor-pointer font-semibold text-primary">Keyword evidence</summary>
+                <p className="mt-2 text-sm text-secondary">{rows[0].source}</p>
+                <ul className="mt-3 divide-y divide-[var(--border-subtle)]">
+                    {rows.map((row) => (
+                        <li key={row.id} className="py-3 text-sm">
+                            <strong className="text-primary">{row.keyword}</strong>
+                            <span className="ml-2 text-secondary">{row.evidence ? 'Evidence found' : 'Gap'}</span>
+                            {row.evidence && <p className="mt-1 text-secondary">{row.evidence}</p>}
+                        </li>
+                    ))}
+                </ul>
+            </details>
+        );
+    };
+
     const renderActiveTab = () => {
         switch (activeTab) {
             case 'overview': return renderOverviewTab();
-            case 'keywords': return renderKeywordsTab();
+            case 'keywords': return <>{renderKeywordsTab()}{renderBenchmarkEvidence()}</>;
             case 'career': return renderCareerTab();
             case 'certifications': return renderCertificationsTab();
             case 'strategy': return renderStrategyTab();

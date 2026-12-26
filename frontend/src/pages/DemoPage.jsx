@@ -21,7 +21,7 @@ const sampleResume = [
 
 function SampleEvidence() {
     return (
-        <div className="border border-[#cad8e5] bg-white p-6 shadow-[8px_8px_0_#dce9f4] sm:p-8">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce6ee] pb-4">
                 <p className="font-semibold text-[#17304b]">Data Engineering Intern</p>
                 <span className="font-mono text-xs text-[#4e667c]">Fictional example</span>
@@ -62,8 +62,10 @@ export default function DemoPage() {
     }
 
     return (
-        <main className="min-h-screen bg-[#eef5fa] px-6 pb-16 text-[#17304b]">
-            <div className="mx-auto max-w-5xl">
+        <main className="min-h-screen bg-surface relative overflow-hidden px-6 pb-16 text-primary">
+            <div aria-hidden="true" className="orb-warm w-[400px] h-[400px] top-[-5%] right-[-5%] opacity-20 fixed" />
+            <div aria-hidden="true" className="orb-blue w-[400px] h-[400px] bottom-[20%] left-[-5%] opacity-15 fixed" />
+            <div className="relative mx-auto max-w-5xl">
                 <header className="flex items-center justify-between border-b border-[#cddce9] py-5">
                     <Logo />
                     <Link to="/tailor-resume" className="text-sm font-semibold text-[#1a5191] hover:underline">Use my resume</Link>
@@ -72,7 +74,7 @@ export default function DemoPage() {
                 <p className="mb-8 max-w-xl text-[#435c72]">Maya is applying for an internship. Compare the job requirement with her original work, then see how the accepted edit reads in the PDF.</p>
                 <div className="grid gap-8 md:grid-cols-2">
                     <SampleEvidence />
-                    <section className="border border-[#cad8e5] bg-white p-6 sm:p-8">
+                    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-6 sm:p-8">
                         <h2 className="mb-4 text-lg font-semibold">Resume excerpt</h2>
                         <p className="mb-1 text-sm font-semibold">Campus Club Dashboard</p>
                         <p className="text-sm leading-6 text-[#435c72]">Built a dashboard for campus club events and wrote PostgreSQL queries for attendance reports.</p>

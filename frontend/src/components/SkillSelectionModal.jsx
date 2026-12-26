@@ -13,18 +13,21 @@ const SkillSelectionModal = ({
     onClose,
     keywordCategories = [],
     missingSkills = [],
+    requirements = [],
     onSubmit,
     onAutoSelect,
     isAutoSelecting = false,
     isSubmitting = false,
 }) => {
     const [selectedKeywords, setSelectedKeywords] = useState(new Set());
+    const [examples, setExamples] = useState({});
     const [enhancementMode, setEnhancementMode] = useState('keywords_grammar');
 
     // Reset selections when modal opens with new data
     useEffect(() => {
         if (isOpen) {
             setSelectedKeywords(new Set());
+            setExamples({});
             setEnhancementMode('keywords_grammar');
         }
     }, [isOpen]);
@@ -70,6 +73,7 @@ const SkillSelectionModal = ({
         onSubmit({
             selectedKeywords: Array.from(selectedKeywords),
             enhancementMode,
+            examples,
         });
     };
 
@@ -88,7 +92,7 @@ const SkillSelectionModal = ({
             />
 
             {/* Modal */}
-            <div className="relative bg-[var(--bg-secondary)] rounded-2xl border border-[var(--border-subtle)] shadow-2xl max-w-2xl w-full mx-4 max-h-[85vh] overflow-hidden flex flex-col">
+            <div role="dialog" aria-modal="true" aria-labelledby="keyword-review-title" className="relative bg-[var(--bg-secondary)] rounded-2xl border border-[var(--border-subtle)] shadow-2xl max-w-2xl w-full mx-4 max-h-[85vh] overflow-hidden flex flex-col">
                 {/* Header */}
                 <div className="flex items-center justify-between p-6 border-b border-[var(--border-subtle)]">
                     <div className="flex items-center gap-3">
@@ -96,8 +100,8 @@ const SkillSelectionModal = ({
                             <Zap className="w-5 h-5 text-[#2563b8]" />
                         </div>
                         <div>
-                            <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-                                Boost Your Match Score
+                            <h3 id="keyword-review-title" className="text-lg font-semibold text-[var(--text-primary)]">
+                                Review Job Keywords
                             </h3>
                             <p className="text-sm text-[var(--text-muted)]">
                                 {totalMissing} keywords from the JD are missing from your resume
@@ -115,8 +119,7 @@ const SkillSelectionModal = ({
                 {/* Description */}
                 <div className="px-6 pt-4">
                     <p className="text-sm text-[var(--text-secondary)]">
-                        Select the skills you <strong>actually have</strong> — we'll add them to your resume
-                        intelligently, including in relevant project descriptions.
+                        Select the terms you want to review. If your resume has no evidence for a skill, add a real example of where you used it.
                     </p>
                 </div>
 
@@ -147,6 +150,7 @@ const SkillSelectionModal = ({
                                     <button
                                         key={keyword}
                                         onClick={() => toggleKeyword(keyword)}
+                                        aria-pressed={selectedKeywords.has(keyword)}
                                         className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all border ${
                                             selectedKeywords.has(keyword)
                                                 ? 'bg-[#2563b8] text-white border-[#2563b8] shadow-sm'
@@ -160,6 +164,20 @@ const SkillSelectionModal = ({
                                     </button>
                                 ))}
                             </div>
+                        </div>
+                    ))}
+
+                    {requirements.filter((term) => selectedKeywords.has(term.keyword)).map((term) => (
+                        <div key={term.id} className="rounded-xl border border-[var(--border-subtle)] p-4 text-sm text-secondary">
+                            <p className="font-semibold text-primary">{term.keyword}</p>
+                            <p className="mt-1">{term.source}</p>
+                            {term.evidence ? <p className="mt-2">Resume evidence · {term.evidence}</p> : (
+                                <label className="mt-2 block">
+                                    What did you do with {term.keyword}, and in which project or role?
+                                    <textarea className="mt-1 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-2" rows={2} maxLength={340}
+                                        value={examples[term.id] || ''} onChange={(event) => setExamples({ ...examples, [term.id]: event.target.value })} />
+                                </label>
+                            )}
                         </div>
                     ))}
 
@@ -227,7 +245,7 @@ const SkillSelectionModal = ({
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-[var(--text-primary)]">Full Enhancement</p>
-                                <p className="text-xs text-[var(--text-muted)]">STAR method + metrics + keywords</p>
+                                <p className="text-xs text-[var(--text-muted)]">Suggested wording changes for existing bullets</p>
                             </div>
                         </label>
                     </div>
@@ -245,7 +263,7 @@ const SkillSelectionModal = ({
                         ) : (
                             <Sparkles className="w-4 h-4" />
                         )}
-                        {isAutoSelecting ? 'Analyzing...' : 'Let AI Decide'}
+                        {isAutoSelecting ? 'Analyzing...' : 'Select supported terms'}
                     </button>
 
                     <div className="flex-1" />

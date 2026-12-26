@@ -13,7 +13,7 @@ const QuickActions = () => {
     const navigate = useNavigate();
 
     return (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-5 gap-1.5">
             {actions.map((action) => (
                 <button
                     key={action.path}
@@ -23,7 +23,7 @@ const QuickActions = () => {
                     <div className="mb-1">
                         <action.icon className="w-4 h-4 mx-auto" style={{ color: action.color }} />
                     </div>
-                    <div className="text-xs font-medium">{action.label}</div>
+                    <div className="text-[9px] font-medium">{action.label}</div>
                 </button>
             ))}
         </div>

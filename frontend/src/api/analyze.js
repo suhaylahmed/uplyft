@@ -184,12 +184,13 @@ export const saveTailoredResume = async (resumeId, tailoredContent, jobTitle, co
 };
 
 /** Propose edits for posting requirements the candidate selected. */
-export const tailorWithKeywords = async (resumeFile, jobDescription, selectedKeywords, examples = {}) => {
+export const tailorWithKeywords = async (resumeFile, jobDescription, selectedKeywords, examples = {}, enhancementMode = 'keywords_grammar') => {
     const formData = new FormData();
     formData.append('resume_file', resumeFile);
     formData.append('job_description', jobDescription);
     formData.append('selected_keywords', JSON.stringify(selectedKeywords));
     formData.append('keyword_evidence', JSON.stringify(examples));
+    formData.append('enhancement_mode', enhancementMode);
     const response = await client.post('/analyze/tailor-with-keywords', formData);
     return { data: response.data };
 };

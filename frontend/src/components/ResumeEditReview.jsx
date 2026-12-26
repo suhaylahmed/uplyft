@@ -34,7 +34,7 @@ function Coverage({ requirements, accepted }) {
     );
 }
 
-export default function ResumeEditReview({ original, edits = NO_EDITS, requirements, notice, actions }) {
+export default function ResumeEditReview({ original, edits = NO_EDITS, requirements, notice, actions, onApply, showDownload = true }) {
     const [allowed, setAllowed] = useState(new Set());
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -43,9 +43,10 @@ export default function ResumeEditReview({ original, edits = NO_EDITS, requireme
         setError('');
     }, [edits, original]);
 
-    if (!original) return null;
     const acceptedEdits = edits.filter((edit) => allowed.has(edit.id));
-    const finalText = applyEdits(original, acceptedEdits);
+    const finalText = original ? applyEdits(original, acceptedEdits) : '';
+    useEffect(() => { onApply?.(finalText); }, [finalText, onApply]);
+    if (!original) return null;
 
     function toggle(id) {
         setAllowed((current) => {
@@ -69,7 +70,7 @@ export default function ResumeEditReview({ original, edits = NO_EDITS, requireme
     }
 
     return (
-        <section aria-labelledby="edit-review-heading" className="space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-5 sm:p-7">
+        <section aria-labelledby="edit-review-heading" className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-6">
             <h2 id="edit-review-heading" className="text-2xl font-semibold text-[var(--text-primary)]">Review edits</h2>
             {notice && <p role="status" className="text-sm text-[var(--text-secondary)]">{notice}</p>}
             {requirements?.length > 0 && <Coverage requirements={requirements} accepted={acceptedEdits} />}
@@ -98,9 +99,9 @@ export default function ResumeEditReview({ original, edits = NO_EDITS, requireme
                 <pre className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--text-secondary)]">{finalText}</pre>
             </details>
             <div className="flex flex-wrap items-center gap-3">
-                <button type="button" disabled={busy} onClick={download} className="inline-flex items-center gap-2 rounded-md bg-[#1c5496] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+                {showDownload && <button type="button" disabled={busy} onClick={download} className="inline-flex items-center gap-2 rounded-md bg-[#1c5496] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
                     <Download size={16} aria-hidden="true" /> {busy ? 'Preparing PDF…' : 'Download PDF'}
-                </button>
+                </button>}
                 {actions?.(finalText)}
             </div>
             {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

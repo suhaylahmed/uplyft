@@ -34,7 +34,7 @@ from app.schemas.models import (
 from app.services.skill_validator import categorize_keywords
 from app.services.resume_evidence import (
     apply_edits, canonical_skill, find_skill_evidence, job_requirements, keyword_edits,
-    requirement_score,
+    propose_wording_edits, requirement_score,
 )
 from app.services.resume_parser import ResumeParser
 from app.services.job_scraper import JobScraper
@@ -760,6 +760,11 @@ async def tailor_with_keywords(
     requirements = job_requirements(job_description, resume_text)
     selected_ids = {canonical_skill(term) for term in selected[:60]}
     edits = keyword_edits(resume_text, requirements, list(selected_ids), confirmed)
+    if enhancement_mode == "full":
+        try:
+            edits.extend(await propose_wording_edits(resume_text, {edit.line_index for edit in edits}))
+        except Exception as error:
+            logger.warning("Optional Tailor wording review unavailable: %s", type(error).__name__)
     tailored_resume = apply_edits(resume_text, edits)
     final_requirements = job_requirements(job_description, tailored_resume)
     new_ids = {row.id for row in requirements if not row.evidence}

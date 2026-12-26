@@ -51,11 +51,6 @@ const Dashboard = () => {
         <div className="min-h-screen bg-[var(--bg-primary)]">
             <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-3">
 
-                {/* Quick Actions */}
-                <div style={{ animation: 'fadeSlideIn 0.5s ease-out forwards', opacity: 0 }}>
-                    <QuickActions />
-                </div>
-
                 {/* Row 1: Welcome Hero + Credits + Streak */}
                 <div className={`grid grid-cols-1 gap-3 ${freeAccess ? "md:grid-cols-[3fr_1fr]" : "md:grid-cols-[2.5fr_1fr_1fr]"}`} style={{ animation: 'fadeSlideIn 0.5s ease-out forwards', opacity: 0 }}>
                     <WelcomeHero userName={userName} plan={subscriptionTier} billingCycle={billingCycle} showPlan={!freeAccess} />
@@ -64,6 +59,11 @@ const Dashboard = () => {
                         days={streak.days}
                         isActive={streak.isActive}
                     />
+                </div>
+
+                {/* Row 2: Quick Actions */}
+                <div style={{ animation: 'fadeSlideIn 0.5s ease-out forwards', animationDelay: '80ms', opacity: 0 }}>
+                    <QuickActions />
                 </div>
 
                 {/* Row 3: Resume Analytics + Top Job Matches (50/50) */}
