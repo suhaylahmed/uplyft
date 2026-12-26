@@ -86,7 +86,7 @@ _CASING = {name.casefold(): name for name in (
     "RabbitMQ", "React Native", "Redis", "Ruby on Rails", "Rust", "Sass", "SEO", "Spark",
     "Spring Boot", "Swift", "Terraform", "Vue.js",
 )}
-# These count as evidence of a skill but name something else, so they are never swapped for it.
+# These count as evidence of a skill but name something else, so neither is ever swapped for the other.
 _RELATED_ONLY = {
     "angularjs", "cloud functions", "express", "kanban", "lambda", "next", "rest endpoint",
     "rest endpoints", "scrum", "scss", "spring", "swiftui",
@@ -257,7 +257,7 @@ def reflow_wrapped_lines(resume: str) -> str:
 
 def _spelling_for(found: str, keyword: str) -> str | None:
     """Write the keyword the way a resume should show it, or None if the swap would do harm."""
-    if " ".join(found.casefold().split()) in _RELATED_ONLY:
+    if _RELATED_ONLY & {" ".join(term.casefold().split()) for term in (found, keyword)}:
         return None
     name = _CASING.get(keyword.casefold(), keyword)
     if found.casefold().split()[-1] == name.casefold().split()[-1] + "s":

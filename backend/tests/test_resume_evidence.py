@@ -93,6 +93,7 @@ def test_benchmark_does_not_score_unrelated_or_duplicate_terms():
     # Related tools are evidence, but swapping the name would change the fact.
     ("spring boot", "Built a service with Spring", None),
     ("agile", "Ran a Kanban board", None),
+    ("scrum", "Worked in an agile team", None),
     ("rest api", "Responsible for building RESTful APIs in Python", None),
     ("angular", "Maintained an AngularJS app", None),
 ])
@@ -100,6 +101,19 @@ def test_keyword_edits_keep_names_and_capitals(keyword, line, expected):
     rows = benchmark_evidence(line, [(keyword, "High", "")], "test benchmark")
     assert rows[0].evidence == line
     edits = keyword_edits(line, rows, [keyword], {})
+    assert [edit.after for edit in edits] == ([expected] if expected else [])
+
+
+@pytest.mark.parametrize("posting,line,expected", [
+    ("Scrum", "Worked in an Agile team", None),
+    ("SwiftUI", "Built an app in Swift", None),
+    ("Lambda", "Shipped serverless jobs", None),
+    ("PostgreSQL", "Wrote Postgres queries", "Wrote PostgreSQL queries"),
+])
+def test_posting_terms_never_replace_a_related_skill(posting, line, expected):
+    rows = job_requirements(f"Requirements:\n{posting}", line)
+    assert rows[0].evidence == line
+    edits = keyword_edits(line, rows, [row.id for row in rows], {})
     assert [edit.after for edit in edits] == ([expected] if expected else [])
 
 
