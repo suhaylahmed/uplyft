@@ -128,7 +128,7 @@ export default function ModernSidebar({ resume }) {
                         {clean(r.experience).map((job, i) => (
                             <div key={i} style={{ marginBottom: i < r.experience.length - 1 ? "12px" : 0 }}>
                                 <div style={{ fontSize: "10.5pt", fontWeight: "bold" }}>
-                                    {(job.company || "").trim()}{(job.role || "").trim() ? `, ${job.role}` : ""}
+                                    {[job.company, job.role].filter((x) => (x ?? "").trim()).join(", ")}
                                 </div>
                                 <div style={{ fontSize: "9pt", color: "#64748b", marginTop: "1px" }}>
                                     {(job.dates || "").trim()}

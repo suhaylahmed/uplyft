@@ -63,3 +63,7 @@ SSE streaming endpoint with file uploads was failing silently - the loading scre
 - [ ] Test with empty response (no jobs found)
 - [ ] Verify fallback to batch API works
 - [ ] Verify loading states update correctly at each phase
+
+## A feature the user says exists on another page
+- **Mistake**: Asked to reuse the template picker "used in Tailor", I added it to Enhance, found Tailor no longer had one, and only mentioned it. The user then had to ask for Tailor too.
+- **Rule**: If the user describes a feature as already on a page and it is missing there, treat that as a bug: fix it in the same change, or ask right away.

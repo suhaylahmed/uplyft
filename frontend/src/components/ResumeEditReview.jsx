@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
-import { saveResumePdf } from '../api/analyze';
+import { useTemplateDownload } from '../hooks/useTemplateDownload';
 
 const NO_EDITS = [];
 
@@ -36,16 +36,14 @@ function Coverage({ requirements, accepted }) {
 
 export default function ResumeEditReview({ original, edits = NO_EDITS, requirements, notice, actions, onApply, showDownload = true }) {
     const [allowed, setAllowed] = useState(new Set());
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
     useEffect(() => {
         setAllowed(new Set());
-        setError('');
     }, [edits, original]);
 
     const acceptedEdits = edits.filter((edit) => allowed.has(edit.id));
     const finalText = original ? applyEdits(original, acceptedEdits) : '';
     useEffect(() => { onApply?.(finalText); }, [finalText, onApply]);
+    const { openPicker, isDownloading, picker, notices } = useTemplateDownload(finalText);
     if (!original) return null;
 
     function toggle(id) {
@@ -55,18 +53,6 @@ export default function ResumeEditReview({ original, edits = NO_EDITS, requireme
             else next.add(id);
             return next;
         });
-    }
-
-    async function download() {
-        setError('');
-        setBusy(true);
-        try {
-            await saveResumePdf(finalText);
-        } catch {
-            setError('Could not make the PDF. Your selections are still here.');
-        } finally {
-            setBusy(false);
-        }
     }
 
     return (
@@ -110,12 +96,13 @@ export default function ResumeEditReview({ original, edits = NO_EDITS, requireme
                 <pre className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--text-secondary)]">{finalText}</pre>
             </details>
             <div className="flex flex-wrap items-center gap-3">
-                {showDownload && <button type="button" disabled={busy} onClick={download} className="inline-flex items-center gap-2 rounded-md bg-[#1c5496] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-                    <Download size={16} aria-hidden="true" /> {busy ? 'Preparing PDF…' : 'Download PDF'}
+                {showDownload && <button type="button" disabled={isDownloading} onClick={openPicker} className="inline-flex items-center gap-2 rounded-md bg-[#1c5496] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+                    <Download size={16} aria-hidden="true" /> {isDownloading ? 'Preparing PDF…' : 'Download PDF'}
                 </button>}
                 {actions?.(finalText)}
             </div>
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            {notices}
+            {picker}
         </section>
     );
 }

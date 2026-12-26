@@ -70,3 +70,13 @@ Simulated 220 ms (US West) and 60 ms (Singapore) round trips to the database:
 - Live runs on 8 resume and posting pairs (PDF, Word, two-column, no bullets; engineering, marketing, nursing, the demo resume), plus Chromium runs from upload to the exported PDF
 - Backend suite: no new failures against `main`; new tests in `backend/tests/test_tailor_to_jd.py`
 - "Keywords & Grammar Only" still changes skill names only. Enhance keeps its stricter word check
+
+# Tailor download: template picker (2026-12-26)
+
+- [x] Download PDF in Tailor opens the same picker as Enhance; both use `useTemplateDownload`, and it leaves the saved Resume Builder draft alone
+- [x] Examples added in Tailor printed under the last job, crediting them to the wrong employer; they now get their own "Additional Experience" entry
+- [x] Section headings stay with their content across pages; no stray comma in Modern Sidebar when an entry has no company
+
+## Review
+- Chromium: live Tailor run from upload to PDF in all 8 templates, added examples, blocked popup, server error, Enhance, job search handoff, Resume Builder export
+- Backend suite: no new failures against `main`; new tests in `backend/tests/test_additional_experience.py`

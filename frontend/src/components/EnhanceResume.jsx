@@ -3,9 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Sparkles, Upload, Download, RefreshCw, FileText, CheckCircle, AlertCircle, ChevronLeft, ChevronRight, Search, ArrowRight, FileEdit, Wrench, Wand2 } from 'lucide-react';
 import Toast from './Toast';
 import ResumeEditReview from './ResumeEditReview';
-import TemplateSelectionModal from './TemplateSelectionModal';
-import { parseResumeText } from '../api/resumeBuilder';
-import { findLeftOutLines, openPrintWindow, printResumeHtml, renderTemplateHtml } from '../lib/printResume';
+import { useTemplateDownload } from '../hooks/useTemplateDownload';
 import LoadingTipsOverlay from './LoadingTipsOverlay';
 import { parseResumePDF, parseResumeDOCX } from '../lib/parseResume';
 import { useAppStore, useEnhanceResumeFile } from '../store/useAppStore';
@@ -33,14 +31,11 @@ const EnhanceResume = ({ initialResumeFile }) => {
     const setJobsForYouFile = useAppStore((state) => state.setJobsForYouFile);
     const setJobsForYouData = useAppStore((state) => state.setJobsForYouData);
     const [acceptedResume, setAcceptedResume] = useState('');
-    const [showTemplateModal, setShowTemplateModal] = useState(false);
-    const [selectedTemplate, setSelectedTemplate] = useState('ats_classic');
-    const [isDownloading, setIsDownloading] = useState(false);
-    const [leftOutLines, setLeftOutLines] = useState([]);
     const finalResume = () => acceptedResume || originalText;
 
     // State
     const [originalText, setOriginalText] = useState(persistedOriginalText || '');
+    const templateDownload = useTemplateDownload(finalResume());
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [results, setResults] = useState(persistedResults);
     const [showResults, setShowResults] = useState(persistedShowResults);
@@ -114,7 +109,6 @@ const EnhanceResume = ({ initialResumeFile }) => {
 
         setEnhancementProgress(0);
         setAcceptedResume('');
-        setLeftOutLines([]);
 
         try {
             // Parse resume text
@@ -249,31 +243,6 @@ const EnhanceResume = ({ initialResumeFile }) => {
 
         const blob = await response.blob();
         return new File([blob], "enhanced_resume.pdf", { type: "application/pdf" });
-    };
-
-    const handleDownload = async (templateId) => {
-        setSelectedTemplate(templateId);
-        const printWindow = openPrintWindow();
-        if (!printWindow) {
-            setToast({ message: 'Allow popups for this site to download your resume.', type: 'error' });
-            return;
-        }
-
-        setIsDownloading(true);
-        setLeftOutLines([]);
-        try {
-            const resumeText = finalResume();
-            const { resume } = await parseResumeText({ raw_text: resumeText, source: 'enhanced' }, { saveDraft: false });
-            const html = renderTemplateHtml(templateId, resume);
-            setLeftOutLines(findLeftOutLines(resumeText, html));
-            printResumeHtml(printWindow, html, resume.contact?.name);
-        } catch (err) {
-            console.error('Resume download failed:', err);
-            printWindow.close();
-            setToast({ message: 'Could not prepare your resume. Try again.', type: 'error' });
-        } finally {
-            setIsDownloading(false);
-        }
     };
 
     const handleSearchJobs = async () => {
@@ -1134,12 +1103,12 @@ const EnhanceResume = ({ initialResumeFile }) => {
                                     Review your enhancement
                                 </h3>
                                 <button
-                                    onClick={() => setShowTemplateModal(true)}
-                                    disabled={isDownloading}
+                                    onClick={templateDownload.openPicker}
+                                    disabled={templateDownload.isDownloading}
                                     className="flex items-center gap-2 px-4 py-2 bg-[var(--bg-elevated)] text-[var(--text-secondary)] font-medium rounded-lg hover:bg-[var(--bg-elevated)] transition-all text-sm disabled:opacity-50"
                                 >
                                     <Download className="w-4 h-4" />
-                                    {isDownloading ? 'Preparing...' : 'Download Resume'}
+                                    {templateDownload.isDownloading ? 'Preparing...' : 'Download Resume'}
                                 </button>
                             </div>
 
@@ -1149,14 +1118,7 @@ const EnhanceResume = ({ initialResumeFile }) => {
                                 </p>
                             )}
 
-                            {leftOutLines.length > 0 && (
-                                <div role="alert" className="mb-4 text-sm text-amber-700">
-                                    <p>These lines didn't fit the template and are missing from your download:</p>
-                                    <ul className="mt-1 list-disc pl-5">
-                                        {leftOutLines.map((line, idx) => <li key={idx}>{line}</li>)}
-                                    </ul>
-                                </div>
-                            )}
+                            {templateDownload.notices}
 
                             {/* View Toggle */}
                             <div className="flex justify-center">
@@ -1226,14 +1188,7 @@ const EnhanceResume = ({ initialResumeFile }) => {
                     </div>
                 )}
             </div>
-            <TemplateSelectionModal
-                isOpen={showTemplateModal}
-                onClose={() => setShowTemplateModal(false)}
-                initialTemplate={selectedTemplate}
-                onApplyTemplate={handleDownload}
-                applyLabel="Download Resume"
-                hint="Choose Save as PDF in the print window"
-            />
+            {templateDownload.picker}
         </div>
     );
 };

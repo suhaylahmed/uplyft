@@ -12,6 +12,8 @@ const PRINT_CSS = `
     }
     body { display: flex; justify-content: center; }
     body > div { width: 100%; max-width: 850px; }
+    /* Keep a section's heading on the same page as its content. */
+    section > :not(:last-child) { break-after: avoid; }
     /* One printed page, so a template's on-screen min-height can't spill onto a blank second page. */
     body > div > * { min-height: 10.3in !important; }
     @page { size: letter; margin: 0.3in; }

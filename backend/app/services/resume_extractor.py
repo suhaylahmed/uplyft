@@ -282,6 +282,10 @@ _CORE_KEYWORDS_MAP = {
 
 ADDITIONAL_TEXT_SECTIONS = ("awards", "publications", "volunteer")
 
+_ADDITIONAL_EXPERIENCE_RE = re.compile(
+    r"\W*additional\s+(?:professional\s+|work\s+|relevant\s+)?experience\W*", re.IGNORECASE,
+)
+
 
 class ResumeExtractor:
     """Extracts structured resume JSON from uploaded files — NO LLM CALLS."""
@@ -386,6 +390,9 @@ class ResumeExtractor:
             if matched_key:
                 current_key = matched_key
                 sections.setdefault(current_key, [])
+                if _ADDITIONAL_EXPERIENCE_RE.fullmatch(stripped):
+                    # _parse_experience needs this to know the previous job has ended
+                    sections[current_key].append(stripped)
             else:
                 sections.setdefault(current_key, []).append(line)
 
@@ -710,6 +717,22 @@ class ResumeExtractor:
                 new_entry.pop('_header_lines', None)
                 current_entry = new_entry
                 i += 1
+                continue
+
+            if kind == 'content' and _ADDITIONAL_EXPERIENCE_RE.fullmatch(val):
+                # Bullets straight under this heading belong to no job listed above it
+                flush_entry(current_entry)
+                current_entry, pending_headers = None, []
+                bullets = []
+                i += 1
+                while i < n and annotated[i][0] in ('blank', 'bullet'):
+                    if annotated[i][1]:
+                        bullets.append(annotated[i][1])
+                    i += 1
+                if bullets:
+                    entries.append({
+                        'company': '', 'role': 'Additional Experience', 'dates': '', 'location': '', 'bullets': bullets,
+                    })
                 continue
 
             if kind == 'content':
