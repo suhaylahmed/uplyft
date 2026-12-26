@@ -22,7 +22,7 @@ from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from jinja2 import Environment, BaseLoader, select_autoescape
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.db.database import get_db
 from app.db import models
@@ -32,7 +32,7 @@ from app.config import get_settings
 from app.utils.logging_config import sanitize_error_for_response
 
 # Import the resume extractor service
-from app.services.resume_extractor import ResumeExtractor
+from app.services.resume_extractor import ADDITIONAL_TEXT_SECTIONS, ResumeExtractor
 # Import the hybrid text parser (deterministic + optional LLM fallback)
 from app.services.text_resume_parser import TextResumeParser
 
@@ -49,7 +49,7 @@ TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 
 # Jinja2 environment for rendering templates — autoescape enabled for HTML/XML
 _jinja_env = Environment(
-    loader=BaseLoader(),
+    loader=FileSystemLoader(TEMPLATES_DIR),
     autoescape=select_autoescape(["html", "xml"]),
 )
 
@@ -96,6 +96,13 @@ class SkillEntry(BaseModel):
     items: list[str] = Field(default_factory=list)
 
 
+class CertificationEntry(BaseModel):
+    name: str = ""
+    issuer: str = ""
+    date: str = ""
+    credential_id: str = ""
+
+
 class ResumeData(BaseModel):
     contact: ContactInfo = Field(default_factory=ContactInfo)
     summary: str = ""
@@ -103,6 +110,10 @@ class ResumeData(BaseModel):
     education: list[EducationEntry] = Field(default_factory=list)
     projects: list[ProjectEntry] = Field(default_factory=list)
     skills: list[SkillEntry] = Field(default_factory=list)
+    certifications: list[CertificationEntry] = Field(default_factory=list)
+    awards: str = ""
+    publications: str = ""
+    volunteer: str = ""
 
 
 class RenderRequest(BaseModel):
@@ -213,17 +224,15 @@ def render_resume_html(resume_data: ResumeData, template_id: str) -> str:
 
     # Convert resume data to dict for Jinja2
     resume_dict = resume_data.model_dump()
+    resume_dict["certifications"] = [
+        entry for entry in resume_dict["certifications"] if any(value.strip() for value in entry.values())
+    ]
 
     # Render with Jinja2 Environment (autoescape enabled — supports filters like join)
     template = _jinja_env.from_string(template_html)
     rendered = template.render(
         styles=styles_css,
-        contact=resume_dict.get("contact", {}),
-        summary=resume_dict.get("summary", ""),
-        experience=resume_dict.get("experience", []),
-        education=resume_dict.get("education", []),
-        projects=resume_dict.get("projects", []),
-        skills=resume_dict.get("skills", []),
+        **resume_dict,
     )
 
     return rendered
@@ -566,11 +575,6 @@ def _normalize_resume_data(parsed_data: Dict[str, Any]) -> Dict[str, Any]:
         "bullets": []
     }
 
-    default_skill = {
-        "category": "",
-        "items": []
-    }
-
     # Extract contact
     contact = parsed_data.get("contact", {})
     if isinstance(contact, dict):
@@ -641,6 +645,9 @@ def _normalize_resume_data(parsed_data: Dict[str, Any]) -> Dict[str, Any]:
     skills = parsed_data.get("skills", [])
     normalized_skills = []
     if isinstance(skills, list):
+        plain_skills = [skill.strip() for skill in skills if isinstance(skill, str) and skill.strip()]
+        if plain_skills:
+            normalized_skills.append({"category": "Skills", "items": plain_skills})
         for skill in skills:
             if isinstance(skill, dict):
                 normalized_skill = {
@@ -649,8 +656,6 @@ def _normalize_resume_data(parsed_data: Dict[str, Any]) -> Dict[str, Any]:
                 }
                 normalized_skill["items"] = [str(i) if i else "" for i in normalized_skill["items"]]
                 normalized_skills.append(normalized_skill)
-            else:
-                normalized_skills.append({**default_skill})
 
     # Extract certifications
     certifications = parsed_data.get("certifications", [])
@@ -673,7 +678,7 @@ def _normalize_resume_data(parsed_data: Dict[str, Any]) -> Dict[str, Any]:
                     "credential_id": "",
                 })
 
-    return {
+    normalized = {
         "contact": normalized_contact,
         "summary": str(summary) if summary else "",
         "experience": normalized_experience,
@@ -682,6 +687,13 @@ def _normalize_resume_data(parsed_data: Dict[str, Any]) -> Dict[str, Any]:
         "skills": normalized_skills,
         "certifications": normalized_certifications,
     }
+    for key in ADDITIONAL_TEXT_SECTIONS:
+        content = parsed_data.get(key)
+        if isinstance(content, list):
+            content = "\n".join(item for item in content if isinstance(item, str))
+        normalized[key] = content if isinstance(content, str) else ""
+
+    return normalized
 
 
 @router.post("/parse-text")

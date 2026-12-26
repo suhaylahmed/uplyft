@@ -52,7 +52,7 @@ Simulated 220 ms (US West) and 60 ms (Singapore) round trips to the database:
 - [x] Detailed Job Search stores the enhanced resume in the job search section, replacing the old file and results; the page used to ignore the file it was sent
 - [x] Notes when no edits are accepted, and lists any lines a template left out
 - [x] Picker no longer sits under the navbar; Modern Sidebar no longer prints a blank second page; an email address is no longer read as a website
-- [ ] Awards, Publications and Volunteer are dropped by the parser on `main`; the fix is in local Resume Builder work that is not pushed
+- [x] Awards, Publications and Volunteer were dropped by the parser on `main`; fixed by the Resume Builder work pushed after this. All 8 templates keep every section, older drafts open, and drafts survive a reload
 
 ## Review
 - Chromium run of all 8 templates, the job search handoff and the Resume Builder export; PDFs checked by eye

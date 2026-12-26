@@ -5,19 +5,6 @@
 import client, { API_BASE_URL, fetchWithRetry, reportCreditCharge } from './client';
 
 /**
- * Default empty resume schema
- */
-export const DEFAULT_RESUME = {
-    contact: { name: '', email: '', phone: '', website: '', location: '', linkedin: '' },
-    summary: '',
-    experience: [],
-    education: [],
-    projects: [],
-    skills: [],
-    certifications: [],
-};
-
-/**
  * Generate PDF from resume data.
  * Returns a Blob if the backend returns PDF bytes,
  * or a JSON object with { html, message } as fallback.

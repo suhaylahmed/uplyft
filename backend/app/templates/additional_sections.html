@@ -1,0 +1,22 @@
+{% if certifications %}
+<div class="resume-section">
+    <div class="section-title">Certifications</div>
+    {% for certification in certifications %}
+    <div class="entry">
+        <div class="entry-header">
+            <span class="entry-title">{{ certification.name }}</span>
+            <span class="entry-dates">{{ certification.date }}</span>
+        </div>
+        {% if certification.issuer %}<div class="entry-meta">{{ certification.issuer }}</div>{% endif %}
+        {% if certification.credential_id %}<div class="entry-meta">Credential ID: {{ certification.credential_id }}</div>{% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% for title, content in [('Awards', awards), ('Publications', publications), ('Volunteer Work', volunteer)] if content | trim %}
+<div class="resume-section">
+    <div class="section-title">{{ title }}</div>
+    <p class="summary-text" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ content }}</p>
+</div>
+{% endfor %}

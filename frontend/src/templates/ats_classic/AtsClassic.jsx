@@ -1,4 +1,6 @@
 import React from "react";
+import AdditionalResumeSections from "../AdditionalResumeSections.jsx";
+import { visibleCertifications } from "../../lib/resumeBuilderData.js";
 
 function clean(arr) {
   return Array.isArray(arr) ? arr.filter((x) => (x ?? "").toString().trim()) : [];
@@ -24,7 +26,7 @@ export default function AtsClassic({ resume }) {
   const education = clean(r.education);
   const projects = clean(r.projects);
   const skills = clean(r.skills);
-  const certifications = clean(r.certifications);
+  const certifications = visibleCertifications(r);
 
   return (
     <div style={{
@@ -190,11 +192,16 @@ export default function AtsClassic({ resume }) {
                 {(cert.issuer || "").trim() ? (
                   <div style={{ fontSize: "10pt", color: "#333" }}>{cert.issuer}</div>
                 ) : null}
+                {cert.credential_id?.trim() ? (
+                    <div style={{ fontSize: "9pt", color: "#555" }}>Credential ID: {cert.credential_id}</div>
+                ) : null}
               </div>
             ))}
           </div>
         </Section>
       ) : null}
+
+      <AdditionalResumeSections resume={r} Section={Section} />
     </div>
   );
 }

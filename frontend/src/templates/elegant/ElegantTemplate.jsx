@@ -1,4 +1,6 @@
 import React from "react";
+import AdditionalResumeSections from "../AdditionalResumeSections.jsx";
+import { visibleCertifications } from "../../lib/resumeBuilderData.js";
 import { Star } from "lucide-react";
 
 const clean = (arr) =>
@@ -6,6 +8,7 @@ const clean = (arr) =>
 
 export default function ElegantTemplate({ resume }) {
     const r = resume || {};
+    const certifications = visibleCertifications(r);
     const c = r.contact || {};
 
     const accentBlue = "#0056b3";
@@ -159,11 +162,11 @@ export default function ElegantTemplate({ resume }) {
             ) : null}
 
             {/* Certifications */}
-            {clean(r.certifications).length ? (
+            {certifications.length ? (
                 <ElegantSection title="Certifications" accentColor={accentBlue}>
                     <div>
-                        {clean(r.certifications).map((cert, i) => (
-                            <div key={i} style={{ marginBottom: i < r.certifications.length - 1 ? "6px" : 0 }}>
+                        {certifications.map((cert, i) => (
+                            <div key={i} style={{ marginBottom: i < certifications.length - 1 ? "6px" : 0 }}>
                                 <ElegantRow
                                     left={<strong>{(cert.name || "").trim()}</strong>}
                                     right={<em style={{ color: "#555" }}>{(cert.date || "").trim()}</em>}
@@ -171,11 +174,16 @@ export default function ElegantTemplate({ resume }) {
                                 {(cert.issuer || "").trim() ? (
                                     <div style={{ fontSize: "10pt", fontStyle: "italic", color: "#555" }}>{cert.issuer}</div>
                                 ) : null}
+                                {cert.credential_id?.trim() ? (
+                                  <div style={{ fontSize: "9pt", color: "#555" }}>Credential ID: {cert.credential_id}</div>
+                                ) : null}
                             </div>
                         ))}
                     </div>
                 </ElegantSection>
             ) : null}
+
+            <AdditionalResumeSections resume={r} Section={ElegantSection} accentColor={accentBlue} />
 
             {/* Summary */}
             {(r.summary || "").trim() ? (

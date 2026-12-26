@@ -1,6 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getSavedResume, saveResume, parseResumeText, DEFAULT_RESUME } from '../api/resumeBuilder';
+import { getSavedResume, saveResume, parseResumeText } from '../api/resumeBuilder';
+import {
+    ADDITIONAL_RESUME_SECTIONS, CERTIFICATION_FIELDS, DEFAULT_RESUME,
+    EMPTY_CERTIFICATION, countResumeSections, normalizeBuilderResume,
+} from '../lib/resumeBuilderData.js';
 import { extractResumeText } from '../lib/extractResumeText';
 import { TEMPLATES, TEMPLATE_LIST } from '../templates/index.js';
 import ResumePreview from './ResumePreview';
@@ -9,16 +13,6 @@ import AIEnhanceButton from './AIEnhanceButton';
 import useAppStore from '../store/useAppStore';
 import TemplateSelectionModal from './TemplateSelectionModal';
 import { openPrintWindow, printResumeHtml } from '../lib/printResume';
-
-// ─── Debounce Hook ───
-function useDebounce(value, delay) {
-    const [debouncedValue, setDebouncedValue] = useState(value);
-    useEffect(() => {
-        const timer = setTimeout(() => setDebouncedValue(value), delay);
-        return () => clearTimeout(timer);
-    }, [value, delay]);
-    return debouncedValue;
-}
 
 // ─── Section Header Component ───
 const SectionHeader = ({ title, icon, onAdd, addLabel }) => (
@@ -40,35 +34,44 @@ const SectionHeader = ({ title, icon, onAdd, addLabel }) => (
 );
 
 // ─── Input Field Component ───
-const InputField = ({ label, value, onChange, placeholder, type = 'text' }) => (
-    <div>
-        <label className="block text-xs font-medium text-secondary mb-1">{label}</label>
-        <input
-            type={type}
-            value={value}
-            onChange={onChange}
-            placeholder={placeholder}
-            className="w-full px-3 py-2.5 text-sm rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-primary placeholder-[var(--text-muted)] focus:border-[#4a93db] focus:ring-1 focus:ring-[#4a93db] transition-colors outline-none"
-        />
-    </div>
-);
+const InputField = ({ label, value, onChange, placeholder, type = 'text' }) => {
+    const id = useId();
+    return (
+        <div>
+            <label htmlFor={id} className="block text-xs font-medium text-secondary mb-1">{label}</label>
+            <input
+                id={id}
+                type={type}
+                value={value ?? ''}
+                onChange={onChange}
+                placeholder={placeholder}
+                className="w-full px-3 py-2.5 text-sm rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-primary placeholder-[var(--text-muted)] focus:border-[#4a93db] focus:ring-1 focus:ring-[#4a93db] transition-colors outline-none"
+            />
+        </div>
+    );
+};
 
 // ─── Textarea Field Component ───
-const TextareaField = ({ label, value, onChange, placeholder, rows = 3 }) => (
-    <div>
-        <label className="block text-xs font-medium text-secondary mb-1">{label}</label>
-        <textarea
-            value={value}
-            onChange={onChange}
-            placeholder={placeholder}
-            rows={rows}
-            className="w-full px-3 py-2.5 text-sm rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-primary placeholder-[var(--text-muted)] focus:border-[#4a93db] focus:ring-1 focus:ring-[#4a93db] transition-colors outline-none resize-none"
-        />
-    </div>
-);
+const TextareaField = ({ label, ariaLabel, value, onChange, placeholder, rows = 3 }) => {
+    const id = useId();
+    return (
+        <div>
+            {label && <label htmlFor={id} className="block text-xs font-medium text-secondary mb-1">{label}</label>}
+            <textarea
+                id={id}
+                aria-label={ariaLabel}
+                value={value}
+                onChange={onChange}
+                placeholder={placeholder}
+                rows={rows}
+                className="w-full px-3 py-2.5 text-sm rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-primary placeholder-[var(--text-muted)] focus:border-[#4a93db] focus:ring-1 focus:ring-[#4a93db] transition-colors outline-none resize-none"
+            />
+        </div>
+    );
+};
 
 // ─── Bullet List Editor ───
-const BulletEditor = ({ bullets, onChange, placeholder }) => {
+const BulletEditor = ({ bullets, onChange, placeholder, itemLabel = 'bullet' }) => {
     const addBullet = () => onChange([...bullets, '']);
     const removeBullet = (idx) => onChange(bullets.filter((_, i) => i !== idx));
     const updateBullet = (idx, val) => {
@@ -83,6 +86,7 @@ const BulletEditor = ({ bullets, onChange, placeholder }) => {
                 <div key={idx} className="flex gap-1.5 items-start">
                     <span className="text-[#1a9e60] text-xs mt-2.5">•</span>
                     <input
+                        aria-label={`${itemLabel} ${idx + 1}`}
                         value={b}
                         onChange={(e) => updateBullet(idx, e.target.value)}
                         placeholder={placeholder || 'Add a bullet point...'}
@@ -91,7 +95,7 @@ const BulletEditor = ({ bullets, onChange, placeholder }) => {
                     <button
                         onClick={() => removeBullet(idx)}
                         className="text-muted hover:text-red-400 transition-colors p-1 mt-0.5"
-                        title="Remove bullet"
+                        title={`Remove ${itemLabel}`}
                     >
                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                     </button>
@@ -102,7 +106,7 @@ const BulletEditor = ({ bullets, onChange, placeholder }) => {
                 className="text-xs text-[#1a9e60] hover:text-[#158c54] flex items-center gap-1 mt-1 transition-colors"
             >
                 <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-                Add bullet
+                Add {itemLabel}
             </button>
         </div>
     );
@@ -114,7 +118,7 @@ const EntryCard = ({ children, onRemove }) => (
         {onRemove && (
             <button
                 onClick={onRemove}
-                className="absolute top-3 right-3 text-[var(--text-muted)] hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                className="absolute top-3 right-3 text-[var(--text-muted)] hover:text-red-500 transition-colors"
                 title="Remove entry"
             >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
@@ -155,25 +159,21 @@ const TemplateCard = ({ template, isSelected, onClick }) => (
 // ─── MAIN RESUME BUILDER COMPONENT ───
 // ═══════════════════════════════════════
 const ResumeBuilder = () => {
-    const [resume, setResume] = useState(structuredClone(DEFAULT_RESUME));
+    const [resume, setResume] = useState(() => structuredClone(DEFAULT_RESUME));
     const [templates] = useState(TEMPLATE_LIST);
     const [selectedTemplate, setSelectedTemplate] = useState('ats_classic');
-    const [isSaving, setIsSaving] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
-    const [lastSaved, setLastSaved] = useState(null);
     const [saveStatus, setSaveStatus] = useState('idle'); // idle | saving | saved | error
     const [loadError, setLoadError] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isBuilderActive, setIsBuilderActive] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [uploadError, setUploadError] = useState(null);
-    const [uploadSuccess, setUploadSuccess] = useState(null);
     const [toast, setToast] = useState(null); // Toast notification state
     const persistedInferredRole = useAppStore((state) => state.enhanceResume?.inferredRole || '');
-    const isInitialMount = useRef(true);
-    const isLoadingOptimizedResume = useRef(false); // Flag to prevent autosave during optimized resume load
-    const hasLoadedOptimizedResume = useRef(false); // Track if we loaded an optimized resume
-    const optimizedResumeLoadPromise = useRef(null); // Promise to track loading state
+    const initialLoad = useRef(null);
+    const savedDraft = useRef(null);
+    const saveQueue = useRef(Promise.resolve());
     const [isParsingResume, setIsParsingResume] = useState(false); // For loading skeleton
     const [pendingEnhancedResume, setPendingEnhancedResume] = useState(null); // Enhanced resume waiting for build
     const [uploadedFileName, setUploadedFileName] = useState(null); // Filename to show user
@@ -182,245 +182,70 @@ const ResumeBuilder = () => {
     const [showTemplateModal, setShowTemplateModal] = useState(false);
     const [templateConfirmed, setTemplateConfirmed] = useState(false);
 
-    // Debug: Log resume state changes
-    useEffect(() => {
-        console.log('[ResumeBuilder] Resume state updated:', resume);
-    }, [resume]);
     const location = useLocation();
     const navigate = useNavigate();
 
-    const debouncedResume = useDebounce(resume, 600);
-    const debouncedForSave = useDebounce(resume, 1200);
+    // Reuse the initial request when Strict Mode reruns the mount effect.
+    useEffect(() => {
+        const optimized = getOptimizedResume();
+        const pendingOptimized = optimized && !optimized.metadata.consumed ? optimized : null;
+        const enhancedText = location.state?.enhancedResume;
+        const importedText = pendingOptimized?.resumeText || enhancedText;
 
-    // ─── Transform parsed resume to builder schema ───
-    const transformParsedResume = (parsedData) => {
-        console.log('[ResumeBuilder] Transforming parsed data:', parsedData);
-
-        // Ensure contact object has all required fields
-        const contact = {
-            name: '',
-            email: '',
-            phone: '',
-            website: '',
-            location: '',
-            linkedin: '',
-            ...parsedData.contact,
-        };
-
-        // Transform experience - ensure bullets array exists
-        const experience = (parsedData.experience || []).map(exp => ({
-            company: exp.company || '',
-            role: exp.role || '',
-            dates: exp.dates || '',
-            location: exp.location || '',
-            bullets: Array.isArray(exp.bullets) ? exp.bullets : [],
-        }));
-
-        // Transform education - ensure details array exists
-        const education = (parsedData.education || []).map(edu => ({
-            institution: edu.institution || '',
-            degree: edu.degree || '',
-            dates: edu.dates || '',
-            gpa: edu.gpa || '',
-            details: Array.isArray(edu.details) ? edu.details : [],
-        }));
-
-        // Transform projects - ensure bullets array exists
-        const projects = (parsedData.projects || []).map(proj => ({
-            name: proj.name || '',
-            description: proj.description || '',
-            technologies: proj.technologies || '',
-            bullets: Array.isArray(proj.bullets) ? proj.bullets : [],
-        }));
-
-        // Transform skills - backend returns [{category, items}], frontend expects [{category, items}]
-        // or simple array. We'll normalize to the category/items format.
-        let skills = parsedData.skills || [];
-        if (skills.length > 0 && typeof skills[0] === 'string') {
-            // Convert simple string array to category format
-            skills = [{ category: 'Skills', items: skills }];
-        } else if (skills.length === 0) {
-            skills = [];
-        }
-        // Ensure each skill has proper structure
-        skills = skills.map(skill => {
-            if (typeof skill === 'string') {
-                return { category: 'Skills', items: [skill] };
+        if (!initialLoad.current) {
+            if (enhancedText && !pendingOptimized) {
+                navigate('/resume-builder', { replace: true, state: {} });
             }
-            return {
-                category: skill.category || 'Skills',
-                items: Array.isArray(skill.items) ? skill.items : [],
-            };
+            initialLoad.current = importedText
+                ? parseResumeText({
+                    raw_text: importedText,
+                    source: 'enhanced',
+                    meta: pendingOptimized ? {
+                        jobTitle: pendingOptimized.metadata.jobTitle,
+                        company: pendingOptimized.metadata.company,
+                        matchScore: pendingOptimized.metadata.matchScore,
+                    } : {},
+                })
+                : getSavedResume();
+        }
+
+        let active = true;
+        setIsParsingResume(Boolean(importedText));
+        initialLoad.current.then((result) => {
+            if (!active) return;
+
+            if (importedText) {
+                setResume(normalizeBuilderResume(result.resume));
+                setIsBuilderActive(true);
+                if (pendingOptimized) markResumeAsConsumed();
+                setToast({ type: 'success', message: 'Resume imported successfully.' });
+            } else if (result.resume_json) {
+                const loadedResume = normalizeBuilderResume(result.resume_json);
+                const templateId = result.selected_template_id || 'ats_classic';
+                savedDraft.current = { resume: loadedResume, templateId };
+                setResume(loadedResume);
+                setSelectedTemplate(templateId);
+            }
+        }).catch((error) => {
+            if (!active) return;
+            console.error('Resume Builder load failed:', error);
+            if (pendingOptimized) {
+                clearOptimizedResume();
+                setUploadError('Failed to load the optimized resume. Try importing it again.');
+            } else if (enhancedText) {
+                setPendingEnhancedResume(enhancedText);
+                setUploadError('Failed to load the enhanced resume. Click Build Resume to retry.');
+            } else {
+                setLoadError('Failed to load your saved resume. You can still use the builder.');
+            }
+        }).finally(() => {
+            if (!active) return;
+            setIsParsingResume(false);
+            setIsLoading(false);
         });
 
-        const transformed = {
-            contact,
-            summary: parsedData.summary || '',
-            experience,
-            education,
-            projects,
-            skills,
-            certifications: (parsedData.certifications || []).map(cert => ({
-                name: cert.name || '',
-                issuer: cert.issuer || '',
-                date: cert.date || '',
-                credential_id: cert.credential_id || '',
-            })),
-        };
-
-        console.log('[ResumeBuilder] Transformed resume:', transformed);
-        return transformed;
-    };
-
-    // ─── Load saved resume on mount ───
-    useEffect(() => {
-        const init = async () => {
-            setIsLoading(true);
-            try {
-                // Check for optimized resume from localStorage (from tailor-resume page)
-                const optimizedResume = getOptimizedResume();
-                console.log('[ResumeBuilder] Optimized resume from localStorage:', optimizedResume);
-
-                if (optimizedResume && !optimizedResume.metadata.consumed) {
-                    console.log('[ResumeBuilder] Loading optimized resume, text length:', optimizedResume.resumeText?.length);
-                    isLoadingOptimizedResume.current = true;
-                    hasLoadedOptimizedResume.current = false;
-                    setIsParsingResume(true);
-                    setIsUploading(true);
-                    setUploadSuccess('Loading optimized resume...');
-
-                    // Create a promise that resolves when loading is complete
-                    optimizedResumeLoadPromise.current = (async () => {
-                        try {
-                            const result = await parseResumeText({
-                                raw_text: optimizedResume.resumeText,
-                                source: 'enhanced', // Backend only accepts 'pdf', 'docx', or 'enhanced'
-                                meta: {
-                                    jobTitle: optimizedResume.metadata.jobTitle,
-                                    company: optimizedResume.metadata.company,
-                                    matchScore: optimizedResume.metadata.matchScore,
-                                }
-                            });
-                            console.log('[ResumeBuilder] Parse result:', result);
-
-                            const parsed = result.resume;
-                            console.log('[ResumeBuilder] Parsed resume from API:', parsed);
-
-                            // Transform to ensure schema alignment
-                            const transformedResume = transformParsedResume(parsed);
-                            console.log('[ResumeBuilder] Setting resume state:', transformedResume);
-
-                            setResume(transformedResume);
-                            setSelectedTemplate('ats_classic');
-                            setIsBuilderActive(true);
-                            setUploadSuccess(null);
-
-                            // Show success toast
-                            const jobInfo = optimizedResume.metadata.jobTitle
-                                ? ` for ${optimizedResume.metadata.jobTitle}`
-                                : '';
-                            setToast({
-                                type: 'success',
-                                message: `Optimized resume${jobInfo} loaded successfully!`,
-                            });
-
-                            // Mark as consumed so it doesn't reload on refresh
-                            markResumeAsConsumed();
-                            hasLoadedOptimizedResume.current = true;
-                            console.log('[ResumeBuilder] Resume loaded and marked as consumed');
-                        } catch (err) {
-                            console.error('[ResumeBuilder] Failed to parse optimized resume:', err);
-                            setUploadError('Failed to load optimized resume. Please try again.');
-                            clearOptimizedResume();
-                            // Fallback: show error but don't block the builder
-                            setIsBuilderActive(true);
-                            throw err;
-                        } finally {
-                            setIsUploading(false);
-                            setIsParsingResume(false);
-                            isLoadingOptimizedResume.current = false;
-                            optimizedResumeLoadPromise.current = null;
-                        }
-                    })();
-
-                    // Wait for the loading to complete before finishing init
-                    try {
-                        await optimizedResumeLoadPromise.current;
-                    } catch (err) {
-                        // Error already handled above
-                        console.log('[ResumeBuilder] Optimized resume loading failed, continuing with default');
-                    }
-                } else if (location.state?.enhancedResume) {
-                    // Auto-parse the enhanced resume text immediately via backend
-                    // Backend will use LLM fallback (gpt-4o-mini) since CONFIDENCE_THRESHOLD=1.0
-                    const enhancedText = location.state.enhancedResume;
-                    setUploadedFileName('enhanced_resume.pdf');
-                    setIsParsingResume(true);
-                    setIsUploading(true);
-                    setUploadSuccess('Parsing enhanced resume with AI...');
-                    // Clean up navigation state so refresh doesn't trigger it again
-                    navigate('/resume-builder', { replace: true, state: {} });
-
-                    try {
-                        const result = await parseResumeText({
-                            raw_text: enhancedText,
-                            source: 'enhanced',
-                            meta: {},
-                        });
-                        const parsed = result.resume;
-                        const transformedResume = transformParsedResume(parsed);
-                        setResume(transformedResume);
-                        setSelectedTemplate('ats_classic');
-                        setIsBuilderActive(true);
-
-                        const sectionCount = [
-                            parsed.experience?.length > 0,
-                            parsed.education?.length > 0,
-                            parsed.skills?.length > 0,
-                            parsed.projects?.length > 0,
-                            parsed.summary?.length > 0,
-                        ].filter(Boolean).length;
-
-                        setUploadSuccess(
-                            `Enhanced resume parsed! ${sectionCount} section${sectionCount !== 1 ? 's' : ''} detected. Select a template below.`
-                        );
-                        setToast({
-                            type: 'success',
-                            message: 'Enhanced resume parsed and loaded successfully!',
-                        });
-                    } catch (err) {
-                        console.error('[ResumeBuilder] Enhanced resume parse error:', err);
-                        // Fallback: store as pending so user can retry with Build Resume
-                        setPendingEnhancedResume(enhancedText);
-                        setUploadError('Auto-parse failed. Select a template and click Build Resume to retry.');
-                    } finally {
-                        setIsUploading(false);
-                        setIsParsingResume(false);
-                    }
-                } else {
-                    const resumeRes = await getSavedResume();
-                    if (resumeRes.resume_json) {
-                        const loaded = resumeRes.resume_json;
-                        setResume({
-                            contact: { ...DEFAULT_RESUME.contact, ...loaded.contact },
-                            summary: loaded.summary || '',
-                            experience: loaded.experience || [],
-                            education: loaded.education || [],
-                            projects: loaded.projects || [],
-                            skills: loaded.skills || [],
-                            certifications: loaded.certifications || [],
-                        });
-                        setSelectedTemplate(resumeRes.selected_template_id || 'ats_classic');
-                    }
-                }
-            } catch (err) {
-                console.error('Init error:', err);
-                setLoadError('Failed to load data. You can still use the builder.');
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        init();
+        return () => { active = false; };
+        // The import source is taken from the navigation that mounted the builder.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -432,42 +257,32 @@ const ResumeBuilder = () => {
         }
     }, [toast]);
 
-    // ─── Autosave (skip initial mount and optimized resume loading) ───
     useEffect(() => {
-        if (isLoading) return;
-        if (isLoadingOptimizedResume.current) {
-            console.log('[ResumeBuilder] Skipping autosave - optimized resume loading in progress');
-            return;
-        }
-        if (!hasLoadedOptimizedResume.current && isInitialMount.current) {
-            isInitialMount.current = false;
-            console.log('[ResumeBuilder] Initial mount - skipping first autosave');
-            return;
-        }
-        // If we just loaded an optimized resume, mark it and skip first autosave
-        if (hasLoadedOptimizedResume.current) {
-            hasLoadedOptimizedResume.current = false; // Reset for future edits
-            isInitialMount.current = false;
-            console.log('[ResumeBuilder] Optimized resume just loaded - skipping autosave');
-            return;
-        }
-        const autoSave = async () => {
-            setSaveStatus('saving');
-            try {
-                await saveResume(debouncedForSave, selectedTemplate);
-                // Save draft indicator for overwrite detection
-                saveDraftIndicator(debouncedForSave);
-                setSaveStatus('saved');
-                setLastSaved(new Date());
-                setTimeout(() => setSaveStatus('idle'), 2000);
-            } catch (err) {
-                console.error('Autosave error:', err);
-                setSaveStatus('error');
-                setTimeout(() => setSaveStatus('idle'), 3000);
-            }
+        if (isLoading || !isBuilderActive) return;
+        if (savedDraft.current?.resume === resume && savedDraft.current?.templateId === selectedTemplate) return;
+
+        let active = true;
+        setSaveStatus('saving');
+        const timer = setTimeout(() => {
+            saveQueue.current = saveQueue.current.then(async () => {
+                if (!active) return;
+                try {
+                    await saveResume(resume, selectedTemplate);
+                    savedDraft.current = { resume, templateId: selectedTemplate };
+                    saveDraftIndicator(resume);
+                    if (active) setSaveStatus('saved');
+                } catch (error) {
+                    console.error('Resume Builder save failed:', error);
+                    if (active) setSaveStatus('error');
+                }
+            });
+        }, 1200);
+
+        return () => {
+            active = false;
+            clearTimeout(timer);
         };
-        autoSave();
-    }, [debouncedForSave, selectedTemplate]);
+    }, [isLoading, isBuilderActive, resume, selectedTemplate]);
 
     // ─── Update helpers ───
     const updateContact = (field, value) => {
@@ -497,7 +312,6 @@ const ResumeBuilder = () => {
         }
 
         setUploadError(null);
-        setUploadSuccess(null);
         setIsUploading(true);
 
         try {
@@ -513,7 +327,6 @@ const ResumeBuilder = () => {
                 meta: extracted.meta,
             });
             setUploadedFileName(file.name);
-            setUploadSuccess(`Text extracted from ${file.name}`);
             setShowTemplateModal(true);
             event.target.value = '';
         } catch (err) {
@@ -541,74 +354,35 @@ const ResumeBuilder = () => {
 
     // ─── Handle Build Resume ───
     const handleBuildResume = async () => {
-        // Parse raw resume input (from upload or paste)
-        if (resumeInput) {
-            setIsUploading(true);
+        const input = resumeInput || (pendingEnhancedResume && {
+            text: pendingEnhancedResume,
+            source: 'enhanced',
+            meta: {},
+        });
+        if (input) {
             setIsParsingResume(true);
+            setUploadError(null);
             try {
                 const result = await parseResumeText({
-                    raw_text: resumeInput.text,
-                    source: resumeInput.source,
-                    meta: resumeInput.meta || {},
+                    raw_text: input.text,
+                    source: input.source,
+                    meta: input.meta,
                 });
-
-                const parsed = result.resume;
-                const transformedResume = transformParsedResume(parsed);
-                setResume(transformedResume);
+                const parsed = normalizeBuilderResume(result.resume);
+                setResume(parsed);
                 setResumeInput(null);
-
-                const sectionCount = [
-                    parsed.experience?.length > 0,
-                    parsed.education?.length > 0,
-                    parsed.skills?.length > 0,
-                    parsed.projects?.length > 0,
-                    parsed.summary?.length > 0,
-                ].filter(Boolean).length;
-
+                setPendingEnhancedResume(null);
+                const count = countResumeSections(parsed);
                 setToast({
                     type: 'success',
-                    message: `Resume parsed! ${sectionCount} section${sectionCount !== 1 ? 's' : ''} detected.`,
+                    message: `Resume parsed. ${count} section${count === 1 ? '' : 's'} detected.`,
                 });
-            } catch (err) {
-                console.error('Parse error:', err);
-                setUploadError('Failed to parse resume. Please try again.');
-                setIsUploading(false);
-                setIsParsingResume(false);
+            } catch (error) {
+                console.error('Resume Builder import failed:', error);
+                setUploadError('Failed to parse the resume. Please try again.');
                 return;
             } finally {
-                setIsUploading(false);
                 setIsParsingResume(false);
-            }
-        }
-        // Fallback: pending enhanced resume (existing flow)
-        else if (pendingEnhancedResume) {
-            setIsUploading(true);
-            setUploadSuccess('Parsing enhanced resume...');
-            try {
-                const result = await parseResumeText({
-                    raw_text: pendingEnhancedResume,
-                    source: 'enhanced',
-                    meta: {}
-                });
-                const parsed = result.resume;
-                setResume({
-                    contact: { ...DEFAULT_RESUME.contact, ...parsed.contact },
-                    summary: parsed.summary || '',
-                    experience: parsed.experience || [],
-                    education: parsed.education || [],
-                    projects: parsed.projects || [],
-                    skills: parsed.skills || [],
-                    certifications: parsed.certifications || [],
-                });
-                setSelectedTemplate('ats_classic');
-                setPendingEnhancedResume(null);
-                setUploadedFileName(null);
-                setUploadSuccess('Enhanced resume parsed successfully!');
-            } catch (err) {
-                console.error('Enhanced resume parse error:', err);
-                setUploadError('Failed to parse enhanced resume. Please try again or upload a new file.');
-            } finally {
-                setIsUploading(false);
             }
         }
         setIsBuilderActive(true);
@@ -721,7 +495,7 @@ const ResumeBuilder = () => {
                 alert('Popup blocked. Please allow popups for this site to download PDF.');
                 return;
             }
-            printResumeHtml(printWindow, resumeHtml, resume?.contact?.name);
+            printResumeHtml(printWindow, resumeHtml, resume.contact.name);
         } catch (err) {
             console.error('PDF export error:', err);
             alert('Failed to generate PDF. Please try again.');
@@ -1054,6 +828,7 @@ const ResumeBuilder = () => {
                                 />
                             </div>
                             <TextareaField
+                                ariaLabel="Professional Summary"
                                 value={resume.summary}
                                 onChange={(e) => setResume(prev => ({ ...prev, summary: e.target.value }))}
                                 placeholder="Write a brief professional summary highlighting your key skills and career goals..."
@@ -1253,15 +1028,12 @@ const ResumeBuilder = () => {
                                             onChange={(e) => updateSkill(idx, 'category', e.target.value)}
                                             placeholder="Languages, Frameworks, Tools..."
                                         />
-                                        <div>
-                                            <label className="block text-xs font-medium text-secondary mb-1">Skills (comma-separated)</label>
-                                            <input
-                                                value={skill.items.join(', ')}
-                                                onChange={(e) => updateSkill(idx, 'items', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
-                                                placeholder="Python, JavaScript, TypeScript, Go..."
-                                                className="w-full px-3 py-2.5 text-sm rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-primary placeholder-[var(--text-muted)] focus:border-[#4a93db] focus:ring-1 focus:ring-[#4a93db] transition-colors outline-none"
-                                            />
-                                        </div>
+                                        <BulletEditor
+                                            bullets={skill.items}
+                                            onChange={(items) => updateSkill(idx, 'items', items)}
+                                            placeholder="Add a skill"
+                                            itemLabel="skill"
+                                        />
                                     </EntryCard>
                                 ))}
                                 {resume.skills.length === 0 && (
@@ -1269,6 +1041,53 @@ const ResumeBuilder = () => {
                                 )}
                             </div>
                         </div>
+
+                        <div className="bg-[var(--bg-secondary)] rounded-2xl border border-[var(--border-subtle)] p-6 space-y-3">
+                            <SectionHeader
+                                title="Certifications"
+                                addLabel="Add Certification"
+                                onAdd={() => setResume(prev => ({
+                                    ...prev,
+                                    certifications: [...prev.certifications, { ...EMPTY_CERTIFICATION }],
+                                }))}
+                            />
+                            {resume.certifications.map((certification, idx) => (
+                                <EntryCard key={idx} onRemove={() => setResume(prev => ({
+                                    ...prev,
+                                    certifications: prev.certifications.filter((_, index) => index !== idx),
+                                }))}>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        {Object.entries(CERTIFICATION_FIELDS).map(([field, label]) => (
+                                            <InputField key={field} label={label} value={certification[field]}
+                                                onChange={(event) => {
+                                                    const value = event.target.value;
+                                                    setResume(prev => ({
+                                                        ...prev,
+                                                        certifications: prev.certifications.map((entry, index) => (
+                                                            index === idx ? { ...entry, [field]: value } : entry
+                                                        )),
+                                                    }));
+                                                }}
+                                            />
+                                        ))}
+                                    </div>
+                                </EntryCard>
+                            ))}
+                        </div>
+
+                        {ADDITIONAL_RESUME_SECTIONS.map(({ key, title }) => (
+                            <div key={key} className="bg-[var(--bg-secondary)] rounded-2xl border border-[var(--border-subtle)] p-6">
+                                <TextareaField
+                                    label={title}
+                                    rows={4}
+                                    value={resume[key]}
+                                    onChange={(event) => {
+                                        const value = event.target.value;
+                                        setResume(prev => ({ ...prev, [key]: value }));
+                                    }}
+                                />
+                            </div>
+                        ))}
                     </div>
 
                     {/* RIGHT: Preview Panel */}

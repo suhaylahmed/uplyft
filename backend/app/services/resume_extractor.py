@@ -89,14 +89,14 @@ SECTION_PATTERNS: List[Tuple[str, List[str]]] = [
         r"certificates?",
     ]),
     ("awards", [
-        r"awards?\s*(?:&\s*honors?)?",
-        r"honors?\s*(?:&\s*awards?)?",
+        r"awards?\s*(?:(?:&|and)\s*honors?)?",
+        r"honors?\s*(?:(?:&|and)\s*awards?)?",
         r"achievements?",
         r"recognition",
         r"accolades?",
     ]),
     ("publications", [
-        r"publications?",
+        r"(?:selected\s+|academic\s+|research\s+)?publications?",
         r"research(?:\s+(?:work|publications?))?",
         r"papers?",
         r"articles?",
@@ -152,8 +152,8 @@ _DATE_RANGE_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Single year (used as fallback for education entries without date ranges)
 _SINGLE_YEAR_RE = re.compile(r"\b((?:19|20)\d{2})\b")
+_EDUCATION_YEAR_RE = re.compile(r"(?:^|[|,]\s*|\b(?:graduated|expected)\s*:?\s*)((?:19|20)\d{2})$", re.IGNORECASE)
 
 # Bullet point markers
 _BULLET_RE = re.compile(r"^\s*[•●○◦▪▸▹–—\-\*✓✗►◆◇★]\s+")
@@ -175,7 +175,7 @@ _SEP_RE = re.compile(r"\s*(?:\s–\s|\s—\s|\s\|\s|,\s+(?=\b[A-Z]))\s*")
 
 # Noise lines to skip (page numbers, website watermarks, etc.)
 _NOISE_RE = re.compile(
-    r"^(?:page\s+\d+\s+of\s+\d+|resume|curriculum\s+vitae|cv|\d+)$",
+    r"^(?:page\s+\d+\s+of\s+\d+|resume|curriculum\s+vitae|cv|\d{1,3})$",
     re.IGNORECASE,
 )
 
@@ -280,6 +280,8 @@ _CORE_KEYWORDS_MAP = {
     "volunteer": re.compile(r"\bvolunteer(?:ing)?\b", re.IGNORECASE),
 }
 
+ADDITIONAL_TEXT_SECTIONS = ("awards", "publications", "volunteer")
+
 
 class ResumeExtractor:
     """Extracts structured resume JSON from uploaded files — NO LLM CALLS."""
@@ -299,6 +301,8 @@ class ResumeExtractor:
             Structured resume data as dict
         """
         print(f"[ResumeExtractor] Parsing {filename} (deterministic, no LLM)…")
+        if len(file_content) < 30:
+            raise ValueError("Could not extract meaningful text from the resume.")
         resume_text = self.parser.parse(file_content, filename)
 
         if not resume_text or len(resume_text.strip()) < 50:
@@ -347,6 +351,7 @@ class ResumeExtractor:
             "projects": projects,
             "skills": skills,
             "certifications": certifications,
+            **{key: sections.get(key, "") for key in ADDITIONAL_TEXT_SECTIONS},
         }
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -369,7 +374,15 @@ class ResumeExtractor:
                 sections.setdefault(current_key, []).append("")
                 continue
 
-            matched_key = self._match_section_header(stripped)
+            heading, separator, content = stripped.partition(":")
+            exact_only = current_key in ADDITIONAL_TEXT_SECTIONS and not (stripped.isupper() or stripped.endswith(":"))
+            inline_key = self._match_section_header(heading, exact_only=True) if separator and content.strip() else None
+            if inline_key:
+                current_key = inline_key
+                sections.setdefault(current_key, []).append(content.strip())
+                continue
+
+            matched_key = self._match_section_header(stripped, exact_only=exact_only)
             if matched_key:
                 current_key = matched_key
                 sections.setdefault(current_key, [])
@@ -392,7 +405,7 @@ class ResumeExtractor:
 
         return {k: "\n".join(v).strip() for k, v in sections.items()}
 
-    def _match_section_header(self, line: str) -> Optional[str]:
+    def _match_section_header(self, line: str, *, exact_only: bool = False) -> Optional[str]:
         """Return canonical section key if line is a section header, else None."""
         # Strip trailing colon, dots, or whitespace
         clean = line.strip().rstrip(":. \t").strip()
@@ -421,7 +434,7 @@ class ResumeExtractor:
                         return key
 
         # Fallback: partial match for short lines with core keywords
-        if len(clean) < 50 and len(clean.split()) <= 8:
+        if not exact_only and len(clean) < 50 and len(clean.split()) <= 8:
             if not _URL_RE.search(clean) and not _DATE_RANGE_RE.search(clean):
                 for key, pattern in _CORE_KEYWORDS_MAP.items():
                     if pattern.search(clean):
@@ -924,47 +937,32 @@ class ResumeExtractor:
             is_bullet = bool(_BULLET_RE.match(stripped))
             date_m = _DATE_RANGE_RE.search(stripped)
             gpa_m = _GPA_RE.search(stripped)
+            year_m = _EDUCATION_YEAR_RE.search(stripped) if not date_m else None
 
             if is_bullet:
                 bullet_text = _BULLET_RE.sub("", stripped).strip()
                 if bullet_text:
                     if current_entry is not None:
                         current_entry['details'].append(bullet_text)
+                    else:
+                        pending_headers.append(stripped)
                 continue
 
-            if date_m and not is_bullet:
+            if date_m or year_m:
                 # Date line triggers a new/current entry
-                date_str = date_m.group(0).strip()
-                rest = stripped[:date_m.start()].strip().rstrip("|–—-, ")
-                after = stripped[date_m.end():].strip().lstrip("|–—-, ")
-
-                if current_entry is None:
-                    # First entry
-                    flush_edu(current_entry)
-                    current_entry = {
-                        'institution': '', 'degree': '',
-                        'dates': date_str, 'gpa': '', 'details': []
-                    }
-                    all_headers = pending_headers + ([rest] if rest else [])
-                    pending_headers = []
-                    self._assign_institution_degree(current_entry, all_headers)
-                    if after and len(after) < 60:
-                        # Could be additional info on same line
-                        self._assign_institution_degree(current_entry, [after])
-                else:
-                    # Another date in an existing entry context
-                    # This usually means a new education entry
-                    flush_edu(current_entry)
-                    current_entry = {
-                        'institution': '', 'degree': '',
-                        'dates': date_str, 'gpa': '', 'details': []
-                    }
-                    all_headers = pending_headers + ([rest] if rest else [])
-                    pending_headers = []
-                    self._assign_institution_degree(current_entry, all_headers)
-
-                if gpa_m and not current_entry['gpa']:
-                    current_entry['gpa'] = gpa_m.group(1).strip()
+                match = date_m or year_m
+                date_str = date_m.group(0) if date_m else year_m.group(1)
+                rest = stripped[:match.start()].strip().rstrip("|–—-, ")
+                after = stripped[match.end():].strip().lstrip("|–—-, ")
+                flush_edu(current_entry)
+                entry_lines = pending_headers + [part for part in (rest, after) if part]
+                if gpa_m:
+                    entry_lines.append(gpa_m.group(0))
+                current_entry = self._parse_education_block([date_str, *entry_lines]) or {
+                    'institution': '', 'degree': '', 'gpa': '', 'details': [],
+                }
+                current_entry['dates'] = date_str
+                pending_headers = []
                 continue
 
             # Non-bullet, non-date content
@@ -983,6 +981,7 @@ class ResumeExtractor:
                     self._assign_institution_degree(current_entry, [stripped])
 
         flush_edu(current_entry)
+        flush_edu(self._parse_education_block(pending_headers))
         return entries
 
     def _parse_education_block(self, block: List[str]) -> Optional[Dict[str, Any]]:
@@ -1198,11 +1197,11 @@ class ResumeExtractor:
             re.IGNORECASE,
         )
         credential_re = re.compile(
-            r"credential\s*(?:id|#|no\.?)?\s*[:\-]?\s*([A-Za-z0-9\-]+)",
+            r"\bcredential\s*(?:(?:id\b|#|no\.?)\s*[:\-]?|:)\s*([A-Za-z0-9-]+)",
             re.IGNORECASE,
         )
         issued_re = re.compile(
-            r"(?:issued\s+by|issuer|provider|by)\s*[:\-]?\s*(.+?)(?:\s*[|,]|$)",
+            r"\b(?:issued\s+by\b|issuer\b|provider\b|by\b)\s*[:\-]?\s*(.+?)(?=\s*[|,]|$)",
             re.IGNORECASE,
         )
 
@@ -1223,7 +1222,7 @@ class ResumeExtractor:
             cred_m = credential_re.search(line)
             if cred_m:
                 entry["credential_id"] = cred_m.group(1).strip()
-                line = line[: cred_m.start()].strip().rstrip(",|—–-").strip()
+                line = (line[: cred_m.start()] + line[cred_m.end():]).strip()
 
             # Extract issuer from "Issued by X" pattern
             issued_m = issued_re.search(line)
@@ -1250,8 +1249,8 @@ class ResumeExtractor:
                     entry["issuer"] = parts[1]
                 if len(parts) > 2 and not entry["date"]:
                     entry["date"] = parts[2]
-            elif not entry["issuer"] and re.search(r"\s[—–]\s", line):
-                parts = re.split(r"\s[—–]\s", line, maxsplit=1)
+            elif not entry["issuer"] and re.search(r"\s[—–-]\s", line):
+                parts = re.split(r"\s[—–-]\s", line, maxsplit=1)
                 entry["name"] = parts[0].strip()
                 if len(parts) > 1:
                     entry["issuer"] = parts[1].strip()
@@ -1264,6 +1263,10 @@ class ResumeExtractor:
 
             if entry["name"]:
                 certifications.append(entry)
+            elif certifications:
+                for field in ("issuer", "date", "credential_id"):
+                    if entry[field]:
+                        certifications[-1][field] = entry[field]
 
         return certifications
 

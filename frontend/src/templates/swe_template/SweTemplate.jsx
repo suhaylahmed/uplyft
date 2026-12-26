@@ -1,11 +1,14 @@
 import React from "react";
-import { Phone, Mail, Link2, Globe } from "lucide-react";
+import AdditionalResumeSections from "../AdditionalResumeSections.jsx";
+import { visibleCertifications } from "../../lib/resumeBuilderData.js";
+import { Phone, Mail, Link2, Globe, MapPin } from "lucide-react";
 
 const clean = (arr) =>
     Array.isArray(arr) ? arr.filter((x) => (x ?? "").toString().trim()) : [];
 
 export default function SweTemplate({ resume }) {
     const r = resume || {};
+    const certifications = visibleCertifications(r);
     const c = r.contact || {};
 
     return (
@@ -58,8 +61,19 @@ export default function SweTemplate({ resume }) {
                             <Globe style={{ width: "12px", height: "12px" }} /> {c.website}
                         </span>
                     )}
+                    {c.location && (
+                        <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                            <MapPin style={{ width: "12px", height: "12px" }} /> {c.location}
+                        </span>
+                    )}
                 </div>
             </div>
+
+            {r.summary?.trim() ? (
+                <SWESection title="Summary">
+                    <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{r.summary}</p>
+                </SWESection>
+            ) : null}
 
             {/* Education — SWE resumes put education first */}
             {clean(r.education).length ? (
@@ -158,11 +172,11 @@ export default function SweTemplate({ resume }) {
             ) : null}
 
             {/* Certifications */}
-            {clean(r.certifications).length ? (
+            {certifications.length ? (
                 <SWESection title="Certifications">
                     <div>
-                        {clean(r.certifications).map((cert, i) => (
-                            <div key={i} style={{ marginBottom: i < r.certifications.length - 1 ? "5px" : 0 }}>
+                        {certifications.map((cert, i) => (
+                            <div key={i} style={{ marginBottom: i < certifications.length - 1 ? "5px" : 0 }}>
                                 <FlexRow
                                     left={<strong>{(cert.name || "").trim()}</strong>}
                                     right={<span>{(cert.date || "").trim()}</span>}
@@ -170,11 +184,16 @@ export default function SweTemplate({ resume }) {
                                 {(cert.issuer || "").trim() ? (
                                     <div style={{ fontSize: "9.5pt", color: "#555" }}>{cert.issuer}</div>
                                 ) : null}
+                                {cert.credential_id?.trim() ? (
+                                  <div style={{ fontSize: "9pt", color: "#555" }}>Credential ID: {cert.credential_id}</div>
+                                ) : null}
                             </div>
                         ))}
                     </div>
                 </SWESection>
             ) : null}
+
+            <AdditionalResumeSections resume={r} Section={SWESection} />
         </div>
     );
 }

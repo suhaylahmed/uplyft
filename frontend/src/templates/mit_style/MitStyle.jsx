@@ -1,10 +1,13 @@
 import React from "react";
+import AdditionalResumeSections from "../AdditionalResumeSections.jsx";
+import { visibleCertifications } from "../../lib/resumeBuilderData.js";
 
 const clean = (arr) =>
   Array.isArray(arr) ? arr.filter((x) => (x ?? "").toString().trim()) : [];
 
 export default function MitStyle({ resume }) {
   const r = resume || {};
+  const certifications = visibleCertifications(r);
   const c = r.contact || {};
 
   return (
@@ -154,11 +157,11 @@ export default function MitStyle({ resume }) {
       ) : null}
 
       {/* Certifications */}
-      {clean(r.certifications).length ? (
+      {certifications.length ? (
         <MITSection title="Certifications">
           <div>
-            {clean(r.certifications).map((cert, i) => (
-              <div key={i} style={{ marginBottom: i < r.certifications.length - 1 ? "4px" : 0 }}>
+            {certifications.map((cert, i) => (
+              <div key={i} style={{ marginBottom: i < certifications.length - 1 ? "4px" : 0 }}>
                 <Row
                   left={<strong>{(cert.name || "").trim()}</strong>}
                   right={(cert.date || "").trim()}
@@ -166,11 +169,16 @@ export default function MitStyle({ resume }) {
                 {(cert.issuer || "").trim() ? (
                   <div style={{ fontSize: "10pt", color: "#444" }}>{cert.issuer}</div>
                 ) : null}
+                {cert.credential_id?.trim() ? (
+                  <div style={{ fontSize: "9pt", color: "#555" }}>Credential ID: {cert.credential_id}</div>
+                ) : null}
               </div>
             ))}
           </div>
         </MITSection>
       ) : null}
+
+      <AdditionalResumeSections resume={r} Section={MITSection} />
 
       {/* Summary — at the bottom for MIT style */}
       {(r.summary || "").trim() ? (

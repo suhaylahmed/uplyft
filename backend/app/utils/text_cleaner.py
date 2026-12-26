@@ -79,9 +79,9 @@ class TextCleaner:
         # Pattern: "Page X of Y" or just "Page X"
         text = re.sub(r"\bPage\s+\d+\s+(?:of\s+\d+)?\b", "", text, flags=re.IGNORECASE)
         # Pattern: "Page X/Y"
-        text = re.sub(r"\b\d+\s*/\s*\d+\b", "", text)
-        # Standalone page numbers (single digits at line start/end)
-        text = re.sub(r"^\s*\d+\s*$", "", text, flags=re.MULTILINE)
+        text = re.sub(r"^[ \t]*(?:Page[ \t]+)?\d{1,3}[ \t]*/[ \t]*\d{1,3}[ \t]*$", "", text, flags=re.IGNORECASE | re.MULTILINE)
+        # Standalone page numbers, leaving four-digit years intact.
+        text = re.sub(r"^[ \t]*\d{1,3}[ \t]*$", "", text, flags=re.MULTILINE)
         
         # 7. Remove common header/footer text
         header_footer_patterns = [

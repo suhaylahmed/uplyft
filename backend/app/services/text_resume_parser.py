@@ -18,6 +18,7 @@ from typing import Dict, Any, List, Optional, Tuple
 
 from app.utils.text_cleaner import TextCleaner
 from app.services.resume_extractor import (
+    ADDITIONAL_TEXT_SECTIONS,
     ResumeExtractor,
     SECTION_PATTERNS,
     _SECTION_FULLMATCH,
@@ -73,7 +74,10 @@ RESUME_SCHEMA_DESCRIPTION = """{
   "education": [{ "institution": "", "degree": "", "dates": "", "gpa": "", "details": [] }],
   "projects": [{ "name": "", "description": "", "technologies": "", "bullets": [] }],
   "skills": [{ "category": "", "items": [] }],
-  "certifications": [{ "name": "", "issuer": "", "date": "", "credential_id": "" }]
+  "certifications": [{ "name": "", "issuer": "", "date": "", "credential_id": "" }],
+  "awards": "",
+  "publications": "",
+  "volunteer": ""
 }"""
 
 
@@ -160,6 +164,11 @@ class TextResumeParser:
                 old_confidence = confidence
                 llm_confidence, llm_warnings = self._compute_confidence(llm_resume)
                 if llm_confidence > confidence:
+                    for key in ADDITIONAL_TEXT_SECTIONS:
+                        if resume.get(key):
+                            llm_resume[key] = resume[key]
+                    if resume.get("certifications"):
+                        llm_resume["certifications"] = resume["certifications"]
                     resume = llm_resume
                     confidence = llm_confidence
                     warnings = llm_warnings
@@ -393,7 +402,8 @@ class TextResumeParser:
             "   - If skills are listed without categories, use 'Technical Skills' as the category.\n"
             "8. For certifications: extract name, issuing organization (issuer), date, and credential ID if present.\n"
             "   - Each certification has 'name', 'issuer', 'date', and 'credential_id' (all strings).\n"
-            "9. For summary/objective: extract the full text verbatim.\n\n"
+            "9. For summary/objective, awards, publications, and volunteer work: extract the full text verbatim. "
+            "Use a single string per section and preserve line breaks, bullets, and citation details.\n\n"
             f"REQUIRED JSON SCHEMA:\n{RESUME_SCHEMA_DESCRIPTION}\n\n"
             f"RESUME TEXT TO PARSE:\n{truncated}\n\n"
             "Return ONLY the JSON object matching the schema above. Include ALL data from the resume."
@@ -545,4 +555,5 @@ class TextResumeParser:
             "projects": [],
             "skills": [],
             "certifications": [],
+            **dict.fromkeys(ADDITIONAL_TEXT_SECTIONS, ""),
         }

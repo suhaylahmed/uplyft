@@ -11,6 +11,8 @@ import logging
 import re
 from typing import Any, Dict, List, Optional
 
+from app.services.text_resume_parser import RESUME_SCHEMA_DESCRIPTION
+
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You are an expert resume parser and analyzer. You will receive resumes that may be:
@@ -36,19 +38,14 @@ SYSTEM_PROMPT = """You are an expert resume parser and analyzer. You will receiv
 
 5. **Date ranges**: Always extract start AND end dates. "Current"/"Present" = ongoing.
 
+6. **Awards, publications, and volunteer work**: Preserve full text, line breaks,
+   bullets, and citations in a single string per section.
+
 ## OUTPUT FORMAT
 
 Always return a structured JSON with these exact fields:
 
-{
-  "contact": { "name": "", "email": "", "phone": "", "website": "", "location": "", "linkedin": "" },
-  "summary": "",
-  "experience": [{ "company": "", "role": "", "dates": "", "location": "", "bullets": [] }],
-  "education": [{ "institution": "", "degree": "", "dates": "", "gpa": "", "details": [] }],
-  "projects": [{ "name": "", "description": "", "technologies": "", "bullets": [] }],
-  "skills": [{ "category": "", "items": [] }],
-  "certifications": [{ "name": "", "issuer": "", "date": "", "credential_id": "" }]
-}
+""" + RESUME_SCHEMA_DESCRIPTION + """
 
 ## ACCURACY RULES
 

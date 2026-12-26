@@ -1,10 +1,13 @@
 import React from "react";
+import AdditionalResumeSections from "../AdditionalResumeSections.jsx";
+import { visibleCertifications } from "../../lib/resumeBuilderData.js";
 
 const clean = (arr) =>
   Array.isArray(arr) ? arr.filter((x) => (x ?? "").toString().trim()) : [];
 
 export default function StanfordStyle({ resume }) {
   const r = resume || {};
+  const certifications = visibleCertifications(r);
   const c = r.contact || {};
 
   return (
@@ -156,11 +159,11 @@ export default function StanfordStyle({ resume }) {
       ) : null}
 
       {/* Certifications */}
-      {clean(r.certifications).length ? (
+      {certifications.length ? (
         <StanfordSection title="CERTIFICATIONS">
           <div>
-            {clean(r.certifications).map((cert, i) => (
-              <div key={i} style={{ marginBottom: i < r.certifications.length - 1 ? "5px" : 0 }}>
+            {certifications.map((cert, i) => (
+              <div key={i} style={{ marginBottom: i < certifications.length - 1 ? "5px" : 0 }}>
                 <FlexRow
                   left={<strong>{(cert.name || "").trim()}</strong>}
                   right={<span>{(cert.date || "").trim()}</span>}
@@ -168,11 +171,16 @@ export default function StanfordStyle({ resume }) {
                 {(cert.issuer || "").trim() ? (
                   <div style={{ fontSize: "10pt", color: "#555" }}>{cert.issuer}</div>
                 ) : null}
+                {cert.credential_id?.trim() ? (
+                  <div style={{ fontSize: "9pt", color: "#555" }}>Credential ID: {cert.credential_id}</div>
+                ) : null}
               </div>
             ))}
           </div>
         </StanfordSection>
       ) : null}
+
+      <AdditionalResumeSections resume={r} Section={StanfordSection} />
 
       {/* Summary */}
       {(r.summary || "").trim() ? (

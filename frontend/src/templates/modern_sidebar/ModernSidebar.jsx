@@ -1,4 +1,6 @@
 import React from "react";
+import AdditionalResumeSections from "../AdditionalResumeSections.jsx";
+import { visibleCertifications } from "../../lib/resumeBuilderData.js";
 import { Phone, Mail, MapPin, Link2, Briefcase } from "lucide-react";
 
 const clean = (arr) =>
@@ -6,6 +8,7 @@ const clean = (arr) =>
 
 export default function ModernSidebar({ resume }) {
     const r = resume || {};
+    const certifications = visibleCertifications(r);
     const c = r.contact || {};
 
     const sidebarBg = "#0a1628";
@@ -192,20 +195,25 @@ export default function ModernSidebar({ resume }) {
                 ) : null}
 
                 {/* Certifications */}
-                {clean(r.certifications).length ? (
+                {certifications.length ? (
                     <MainSection title="Certifications">
-                        {clean(r.certifications).map((cert, i) => (
-                            <div key={i} style={{ marginBottom: i < r.certifications.length - 1 ? "8px" : 0 }}>
+                        {certifications.map((cert, i) => (
+                            <div key={i} style={{ marginBottom: i < certifications.length - 1 ? "8px" : 0 }}>
                                 <div style={{ fontSize: "10.5pt", fontWeight: "bold" }}>
                                     {(cert.name || "").trim()}
                                 </div>
                                 <div style={{ fontSize: "9pt", color: "#64748b", marginTop: "1px" }}>
                                     {[cert.issuer, cert.date].filter((x) => (x ?? "").trim()).join(" — ")}
                                 </div>
+                                {cert.credential_id?.trim() ? (
+                                  <div style={{ fontSize: "9pt", color: "#555" }}>Credential ID: {cert.credential_id}</div>
+                                ) : null}
                             </div>
                         ))}
                     </MainSection>
                 ) : null}
+
+                <AdditionalResumeSections resume={r} Section={MainSection} />
             </div>
         </div>
     );

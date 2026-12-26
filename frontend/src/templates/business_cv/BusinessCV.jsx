@@ -1,4 +1,6 @@
 import React from "react";
+import AdditionalResumeSections from "../AdditionalResumeSections.jsx";
+import { visibleCertifications } from "../../lib/resumeBuilderData.js";
 import { Mail, Phone, MapPin, Link2, Calendar } from "lucide-react";
 
 const clean = (arr) =>
@@ -6,6 +8,7 @@ const clean = (arr) =>
 
 export default function BusinessCV({ resume }) {
     const r = resume || {};
+    const certifications = visibleCertifications(r);
     const c = r.contact || {};
 
     const accentPurple = "#4B0082";
@@ -60,6 +63,11 @@ export default function BusinessCV({ resume }) {
                     {c.linkedin && (
                         <span style={{ display: "flex", alignItems: "center", gap: "5px" }}>
                             <Link2 style={{ color: accentPurple, width: "12px", height: "12px" }} /> {c.linkedin}
+                        </span>
+                    )}
+                    {c.website && (
+                        <span style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+                            <Link2 style={{ color: accentPurple, width: "12px", height: "12px" }} /> {c.website}
                         </span>
                     )}
                 </div>
@@ -204,22 +212,27 @@ export default function BusinessCV({ resume }) {
             ) : null}
 
             {/* Certifications */}
-            {clean(r.certifications).length ? (
+            {certifications.length ? (
                 <BizSection title="Certifications" accentColor={accentPurple}>
                     <div>
-                        {clean(r.certifications).map((cert, i) => (
-                            <div key={i} style={{ marginBottom: i < r.certifications.length - 1 ? "8px" : 0 }}>
+                        {certifications.map((cert, i) => (
+                            <div key={i} style={{ marginBottom: i < certifications.length - 1 ? "8px" : 0 }}>
                                 <div style={{ fontSize: "10.5pt", fontWeight: "bold" }}>
                                     {(cert.name || "").trim()}
                                 </div>
                                 <div style={{ fontSize: "9pt", color: "#888", marginTop: "1px" }}>
                                     {[cert.issuer, cert.date].filter((x) => (x ?? "").trim()).join(" — ")}
                                 </div>
+                                {cert.credential_id?.trim() ? (
+                                  <div style={{ fontSize: "9pt", color: "#555" }}>Credential ID: {cert.credential_id}</div>
+                                ) : null}
                             </div>
                         ))}
                     </div>
                 </BizSection>
             ) : null}
+
+            <AdditionalResumeSections resume={r} Section={BizSection} accentColor={accentPurple} />
         </div>
     );
 }

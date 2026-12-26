@@ -1,3 +1,5 @@
+import { countResumeSections } from './resumeBuilderData.js';
+
 /**
  * Resume Transfer Utility
  * Handles transferring optimized resume from /tailor-resume to /resume-builder
@@ -102,7 +104,7 @@ export const hasExistingDraft = () => {
         if (savedResume) {
             const data = JSON.parse(savedResume);
             // Check if it has meaningful content
-            return data.contact?.name || data.experience?.length > 0 || data.education?.length > 0;
+            return data.hasContent ?? Boolean(data.contact?.name || data.experience?.length || data.education?.length);
         }
         return false;
     } catch {
@@ -118,8 +120,7 @@ export const saveDraftIndicator = (resumeData) => {
     try {
         if (!resumeData) return;
         localStorage.setItem('resume_builder_draft', JSON.stringify({
-            contact: resumeData.contact || {},
-            hasContent: !!(resumeData.contact?.name || resumeData.experience?.length > 0),
+            hasContent: Object.values(resumeData.contact ?? {}).some((value) => value?.trim()) || countResumeSections(resumeData) > 0,
             savedAt: new Date().toISOString(),
         }));
     } catch (error) {
