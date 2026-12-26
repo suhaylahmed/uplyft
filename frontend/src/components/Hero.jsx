@@ -307,34 +307,13 @@ const Hero = () => {
                 </div>
 
                 <div className="relative z-10 text-center max-w-6xl animate-fade-up">
-                    {/* Badge */}
-                    <div className="mb-10 inline-flex items-center justify-center">
-                        <a
-                            href="https://llmonai.com"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="LLMONAI website"
-                            className="badge-powered group inline-flex items-center gap-2 px-4 py-2 rounded-full hover:transition-all duration-300 whitespace-nowrap border border-[rgba(74,147,219,0.3)] hover:border-[var(--accent-primary)]"
-                        >
-                            <span className="text-xs font-semibold text-[var(--accent-primary)] uppercase tracking-widest">Powered By</span>
-                            <div className="w-[1px] h-4 bg-[rgba(74,147,219,0.3)] flex-shrink-0"></div>
-                            <img
-                                src="/llmonai-webbb.png"
-                                alt="LLMONAI"
-                                className="h-8 w-auto object-contain transition-transform duration-300 group-hover:scale-110 flex-shrink-0"
-                            />
-                        </a>
-                    </div>
-
-                    {/* Headline - Semibold, Single Line, High Contrast */}
-                    <h1 className="text-5xl md:text-7xl lg:text-[6rem] font-medium mb-7 text-[#0f2040] leading-[1.08] tracking-tight">
-                        Make your experience stand out<br />
-                        in an <span className="cooked-text">AI-first</span> job search.
+                    <h1 className="text-[clamp(1.875rem,8.5vw,2.75rem)] font-medium leading-[1.06] tracking-[-0.04em] text-[#0f2040] sm:text-[clamp(2.75rem,7vw,5.25rem)]">
+                        <span className="block whitespace-nowrap">Stand out in an</span>
+                        <span className="block whitespace-nowrap"><span className="cooked-text">AI-first</span> job search.</span>
                     </h1>
 
-                    {/* Description - Solid font weight */}
-                    <p className="text-lg md:text-xl font-normal text-secondary max-w-3xl mx-auto mt-8 mb-10 leading-relaxed">
-                        Stop guessing and start winning <br></br>with AI-powered resume optimization and job matching.
+                    <p className="mx-auto mb-7 mt-5 max-w-xl text-balance text-base font-normal leading-relaxed text-secondary sm:mb-9 sm:mt-7 md:text-xl">
+                        Stop guessing and start winning with <span className="whitespace-nowrap">AI-powered</span> resume optimization and job matching.
                     </p>
 
                     {/* Social Proof Stats */}
